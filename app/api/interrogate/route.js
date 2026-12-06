@@ -103,6 +103,8 @@ ${caseData.description}
 YOUR CHARACTER:
 Name: ${suspect.name}
 Role: ${suspect.role}
+Profile: ${suspect.description || "No profile provided."}
+Background: ${suspect.background || "No background provided."}
 
 OTHER PEOPLE:
 ${allSuspects}

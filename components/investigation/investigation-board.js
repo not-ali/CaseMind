@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { EvidenceBoard } from "@/components/investigation/evidence-board";
+import { SuspectProfile } from "@/components/investigation/suspect-profile";
 
 export function InvestigationBoard({ caseData, variation }) {
   const router = useRouter();
@@ -649,6 +651,8 @@ export function InvestigationBoard({ caseData, variation }) {
                 {selectedSuspect.role}
               </p>
 
+              <SuspectProfile suspect={selectedSuspect} />
+
               {Array.isArray(questions[selectedSuspect.id]) &&
               questions[selectedSuspect.id].length > 0 ? (
                 <div className="mt-6">
@@ -784,6 +788,8 @@ export function InvestigationBoard({ caseData, variation }) {
             </div>
           )}
         </section>
+
+        <EvidenceBoard evidence={evidence} discoveredIds={discoveredClues} />
 
         <section className="mt-6 rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
