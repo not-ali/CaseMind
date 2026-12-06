@@ -1,7 +1,10 @@
 import { createClient } from "@/utils/supabase/server";
 import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
-import { loadCaseRecord } from "@/lib/cases-db";
+import {
+  buildInterrogationContext,
+  loadCaseRecord,
+} from "@/lib/cases-db";
 
 export const maxDuration = 15;
 
@@ -51,13 +54,13 @@ if (authError || !user) {
       );
     }
 
-    const caseData = await loadCaseRecord(Number(caseId));
+    const caseRecord = await loadCaseRecord(Number(caseId));
 
     if (
-      !caseData ||
+      !caseRecord ||
       !Number.isInteger(variationIndex) ||
       variationIndex < 0 ||
-      variationIndex >= caseData.variations.length
+      variationIndex >= caseRecord.variations.length
     ) {
       return NextResponse.json(
         { error: "Invalid case information." },
@@ -65,7 +68,9 @@ if (authError || !user) {
       );
     }
 
-    const suspect = caseData.suspects.find(
+    const caseContext = buildInterrogationContext(caseRecord, variationIndex);
+
+    const suspect = caseContext.suspects.find(
       (item) => item.id === suspectId
     );
 
@@ -76,9 +81,7 @@ if (authError || !user) {
       );
     }
 
-    const variation = caseData.variations[variationIndex];
-
-    const evidenceSummary = (variation.evidence || [])
+    const evidenceSummary = caseContext.evidence
       .map(
         (item) =>
           `${item.name || item.title || "Evidence"}: ${
@@ -87,7 +90,7 @@ if (authError || !user) {
       )
       .join("\n");
 
-    const allSuspects = caseData.suspects
+    const allSuspects = caseContext.suspects
       .map((item) => `${item.name} — ${item.role}`)
       .join("\n");
 
@@ -95,10 +98,10 @@ if (authError || !user) {
 You are playing ${suspect.name}, a suspect in the detective mystery game CaseMind.
 
 CASE:
-${caseData.title}
+${caseContext.title}
 
 SCENARIO:
-${caseData.description}
+${caseContext.description}
 
 YOUR CHARACTER:
 Name: ${suspect.name}
@@ -112,17 +115,12 @@ ${allSuspects}
 KNOWN EVIDENCE:
 ${evidenceSummary || "No evidence has been added yet."}
 
-PRIVATE GAME INFORMATION:
-The actual culprit is ${variation.culprit}.
-The intended solution is:
-${variation.solution || "No solution provided."}
-
 RULES:
 - Stay in character as ${suspect.name}.
 - Answer naturally and concisely, usually in two or three sentences.
 - Use only facts supported by the case and your character's knowledge.
 - Do not invent evidence, witnesses, records, or events.
-- Do not directly reveal the culprit or the private solution.
+- You only know what your character would know. Do not claim or guess at hidden case information.
 - If you do not know something, say so naturally.
 - Innocent suspects should answer according to their knowledge.
 - Guilty suspects may be cautious, but should not confess immediately.
