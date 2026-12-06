@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { loadCaseRecord } from "@/lib/cases-db";
+import { completeActiveBoard } from "@/lib/investigation-board";
 
 export const runtime = "nodejs";
 
@@ -122,6 +123,8 @@ export async function POST(request) {
     if (outcome === "wrong") {
       return NextResponse.json({ outcome }, { status: 201 });
     }
+
+    await completeActiveBoard(supabase, user.id, caseId, variationIndex);
 
     const culprit = caseRecord.suspects.find(
       (suspect) => suspect.id === variation.culprit

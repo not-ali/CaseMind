@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { EvidenceBoard } from "@/components/investigation/evidence-board";
 import { SuspectProfile } from "@/components/investigation/suspect-profile";
 
-export function InvestigationBoard({ caseData, variation }) {
+const BOARD_SAVE_DELAY_MS = 400;
+
+export function InvestigationBoard({ caseData, variation, initialBoard }) {
   const router = useRouter();
   const caseId = String(caseData.id);
   const variationIndex = variation.index;
@@ -27,7 +29,77 @@ export function InvestigationBoard({ caseData, variation }) {
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState("");
 
-  const [discoveredClues, setDiscoveredClues] = useState([]);
+  const [board, setBoard] = useState(initialBoard);
+  const [boardError, setBoardError] = useState("");
+  const boardRef = useRef(initialBoard);
+  const saveTimerRef = useRef(null);
+  const discoveredClues = board.discoveredIds;
+
+  const persistBoard = async (snapshot) => {
+    try {
+      const response = await fetch("/api/investigation-board", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          caseId,
+          variationIndex,
+          ...snapshot,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Could not save the evidence board.");
+      }
+
+      setBoardError("");
+    } catch (error) {
+      setBoardError(error.message || "Could not save the evidence board.");
+    }
+  };
+
+  const updateBoard = (changes) => {
+    const next = { ...boardRef.current, ...changes };
+
+    boardRef.current = next;
+    setBoard(next);
+
+    clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(
+      () => persistBoard(next),
+      BOARD_SAVE_DELAY_MS
+    );
+  };
+
+  const movePin = (id, point) => {
+    updateBoard({ positions: { ...boardRef.current.positions, [id]: point } });
+  };
+
+  const connectPins = (fromId, toId) => {
+    const { connections } = boardRef.current;
+    const alreadyConnected = connections.some(
+      (link) =>
+        (link.from === fromId && link.to === toId) ||
+        (link.from === toId && link.to === fromId)
+    );
+
+    if (alreadyConnected) {
+      return;
+    }
+
+    updateBoard({ connections: [...connections, { from: fromId, to: toId }] });
+  };
+
+  const removeConnection = (index) => {
+    updateBoard({
+      connections: boardRef.current.connections.filter(
+        (_, position) => position !== index
+      ),
+    });
+  };
   const [notes, setNotes] = useState("");
   const [showNotes, setShowNotes] = useState(false);
   const [showAccusation, setShowAccusation] = useState(false);
@@ -70,11 +142,11 @@ export function InvestigationBoard({ caseData, variation }) {
     setSelectedEvidence(item);
     setSelectedSuspect(null);
 
-    setDiscoveredClues((previous) =>
-      previous.includes(item.id)
-        ? previous
-        : [...previous, item.id]
-    );
+    if (!boardRef.current.discoveredIds.includes(item.id)) {
+      updateBoard({
+        discoveredIds: [...boardRef.current.discoveredIds, item.id],
+      });
+    }
   };
 
   const selectSuspect = (suspect) => {
@@ -789,7 +861,20 @@ export function InvestigationBoard({ caseData, variation }) {
           )}
         </section>
 
-        <EvidenceBoard evidence={evidence} discoveredIds={discoveredClues} />
+        {boardError && (
+              <p role="alert" className="mt-4 text-sm text-red-400">
+                {boardError}
+              </p>
+            )}
+            <EvidenceBoard
+              evidence={evidence}
+              discoveredIds={discoveredClues}
+              positions={board.positions}
+              connections={board.connections}
+              onMovePin={movePin}
+              onConnect={connectPins}
+              onRemoveConnection={removeConnection}
+            />
 
         <section className="mt-6 rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">

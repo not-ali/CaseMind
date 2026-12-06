@@ -11,30 +11,28 @@ function clamp(value, min, max) {
 }
 
 function defaultPosition(index) {
-  return clamp(
-    { x: 22 + (index % 3) * 28, y: 28 + Math.floor(index / 3) * 28 },
-    0,
-    100
-  );
-}
-
-function sameConnection(link, firstId, secondId) {
-  return (
-    (link.from === firstId && link.to === secondId) ||
-    (link.from === secondId && link.to === firstId)
-  );
+  return {
+    x: clamp(22 + (index % 3) * 28, 0, 100),
+    y: clamp(28 + Math.floor(index / 3) * 28, 0, 100),
+  };
 }
 
 function connectionLabel(count) {
   return `${count} connection${count === 1 ? "" : "s"}`;
 }
 
-export function EvidenceBoard({ evidence, discoveredIds }) {
+export function EvidenceBoard({
+  evidence,
+  discoveredIds,
+  positions,
+  connections,
+  onMovePin,
+  onConnect,
+  onRemoveConnection,
+}) {
   const boardRef = useRef(null);
   const dragRef = useRef(null);
   const suppressClickRef = useRef(false);
-  const [positions, setPositions] = useState({});
-  const [connections, setConnections] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
 
   const pinned = evidence.filter((item) => discoveredIds.includes(item.id));
@@ -52,13 +50,10 @@ export function EvidenceBoard({ evidence, discoveredIds }) {
   }
 
   function movePin(id, next) {
-    setPositions((previous) => ({
-      ...previous,
-      [id]: {
-        x: clamp(next.x, BOUNDS.minX, BOUNDS.maxX),
-        y: clamp(next.y, BOUNDS.minY, BOUNDS.maxY),
-      },
-    }));
+    onMovePin(id, {
+      x: clamp(next.x, BOUNDS.minX, BOUNDS.maxX),
+      y: clamp(next.y, BOUNDS.minY, BOUNDS.maxY),
+    });
   }
 
   function activatePin(id) {
@@ -72,11 +67,7 @@ export function EvidenceBoard({ evidence, discoveredIds }) {
       return;
     }
 
-    setConnections((previous) =>
-      previous.some((link) => sameConnection(link, selectedId, id))
-        ? previous
-        : [...previous, { from: selectedId, to: id }]
-    );
+    onConnect(selectedId, id);
     setSelectedId(null);
   }
 
@@ -269,11 +260,7 @@ export function EvidenceBoard({ evidence, discoveredIds }) {
 
                     <button
                       type="button"
-                      onClick={() =>
-                        setConnections((previous) =>
-                          previous.filter((_, position) => position !== index)
-                        )
-                      }
+                      onClick={() => onRemoveConnection(index)}
                       className="text-xs text-neutral-400 transition hover:text-white"
                     >
                       Remove

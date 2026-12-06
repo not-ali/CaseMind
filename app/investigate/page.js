@@ -1,16 +1,16 @@
 import Link from "next/link";
 import { InvestigationBoard } from "@/components/investigation/investigation-board";
-import { loadInvestigationCase } from "@/lib/cases-db";
+import { loadPlayerInvestigation } from "@/lib/investigation-board";
 
 export default async function InvestigatePage({ searchParams }) {
   const params = await searchParams;
   const caseId = Number(params.case ?? 1);
-  const previousIndex = Number(params.prev);
+  const parsedPreviousIndex = Number(params.prev);
+  const previousIndex = Number.isInteger(parsedPreviousIndex)
+    ? parsedPreviousIndex
+    : null;
 
-  const investigation = await loadInvestigationCase(
-    caseId,
-    Number.isInteger(previousIndex) ? previousIndex : null
-  );
+  const investigation = await loadPlayerInvestigation(caseId, previousIndex);
 
   if (!investigation) {
     return (
@@ -33,13 +33,14 @@ export default async function InvestigatePage({ searchParams }) {
     );
   }
 
-  const { caseData, variation } = investigation;
+  const { caseData, variation, board } = investigation;
 
   return (
     <InvestigationBoard
       key={`${caseData.id}-${variation.index}-${params.run ?? ""}`}
       caseData={caseData}
       variation={variation}
+      initialBoard={board}
     />
   );
 }
