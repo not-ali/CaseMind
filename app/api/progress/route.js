@@ -1,8 +1,27 @@
-
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
+import { loadCaseRecord } from "@/lib/cases-db";
 
 export const runtime = "nodejs";
+
+async function hasUnrevealedWrongAccusation(supabase, userId, caseId, variationIndex) {
+  const { data, error } = await supabase
+    .from("player_progress")
+    .select("outcome")
+    .eq("user_id", userId)
+    .eq("case_id", caseId)
+    .eq("variation_index", variationIndex)
+    .in("outcome", ["wrong", "revealed"]);
+
+  if (error) {
+    throw error;
+  }
+
+  const wrongCount = data.filter((row) => row.outcome === "wrong").length;
+  const revealedCount = data.length - wrongCount;
+
+  return wrongCount > revealedCount;
+}
 
 export async function POST(request) {
   try {
@@ -21,19 +40,21 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const caseId = String(body.caseId ?? "");
+    const caseId = Number(body.caseId);
     const variationIndex = body.variationIndex;
-    const outcome = body.outcome;
     const elapsedSeconds = body.elapsedSeconds;
+    const isReveal = body.reveal === true;
+    const suspectId = typeof body.suspectId === "string" ? body.suspectId : null;
 
     if (
-      !/^[1-9]\d*$/.test(caseId) ||
+      !Number.isInteger(caseId) ||
+      caseId < 1 ||
       !Number.isInteger(variationIndex) ||
       variationIndex < 0 ||
-      !["correct", "wrong", "revealed"].includes(outcome) ||
       !Number.isInteger(elapsedSeconds) ||
       elapsedSeconds < 0 ||
-      elapsedSeconds > 86400
+      elapsedSeconds > 86400 ||
+      isReveal === (suspectId !== null)
     ) {
       return NextResponse.json(
         { error: "Invalid progress data." },
@@ -41,18 +62,53 @@ export async function POST(request) {
       );
     }
 
-    const { data, error } = await supabase
-      .from("player_progress")
-      .insert({
-        user_id: user.id,
-        case_id: caseId,
-        variation_index: variationIndex,
-        outcome,
-        elapsed_seconds: elapsedSeconds,
-        status: "completed",
-      })
-      .select("id")
-      .single();
+    const caseRecord = await loadCaseRecord(caseId);
+    const variation = caseRecord?.variations?.[variationIndex];
+
+    if (!caseRecord || !variation) {
+      return NextResponse.json(
+        { error: "Invalid case information." },
+        { status: 400 }
+      );
+    }
+
+    let outcome;
+
+    if (isReveal) {
+      const canReveal = await hasUnrevealedWrongAccusation(
+        supabase,
+        user.id,
+        caseId,
+        variationIndex
+      );
+
+      if (!canReveal) {
+        return NextResponse.json(
+          { error: "Make an accusation before revealing the culprit." },
+          { status: 409 }
+        );
+      }
+
+      outcome = "revealed";
+    } else {
+      if (!caseRecord.suspects.some((suspect) => suspect.id === suspectId)) {
+        return NextResponse.json(
+          { error: "Choose a suspect to accuse." },
+          { status: 400 }
+        );
+      }
+
+      outcome = suspectId === variation.culprit ? "correct" : "wrong";
+    }
+
+    const { error } = await supabase.from("player_progress").insert({
+      user_id: user.id,
+      case_id: caseId,
+      variation_index: variationIndex,
+      outcome,
+      elapsed_seconds: elapsedSeconds,
+      status: "completed",
+    });
 
     if (error) {
       console.error("Progress save failed:", error.message);
@@ -63,8 +119,16 @@ export async function POST(request) {
       );
     }
 
+    if (outcome === "wrong") {
+      return NextResponse.json({ outcome }, { status: 201 });
+    }
+
+    const culprit = caseRecord.suspects.find(
+      (suspect) => suspect.id === variation.culprit
+    );
+
     return NextResponse.json(
-      { message: "Progress saved.", id: data.id },
+      { outcome, culprit, solution: variation.solution },
       { status: 201 }
     );
   } catch (error) {

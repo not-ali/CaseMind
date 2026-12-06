@@ -1,7 +1,7 @@
 import { createClient } from "@/utils/supabase/server";
 import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
-import { cases } from "@/lib/cases";
+import { loadCaseRecord } from "@/lib/cases-db";
 
 export const maxDuration = 15;
 
@@ -51,7 +51,7 @@ if (authError || !user) {
       );
     }
 
-    const caseData = cases[String(caseId)];
+    const caseData = await loadCaseRecord(Number(caseId));
 
     if (
       !caseData ||
