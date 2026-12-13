@@ -9,7 +9,7 @@ const navLinks = [
   { label: "Home", href: "/" },
   { label: "Cases", href: "/cases" },
   { label: "High Scores", href: "/highscores" },
-  { label: "My Progress", href: "/progress" },
+  { label: "Admin", href: "/admin" },
 ];
 
 export default function Navbar() {
