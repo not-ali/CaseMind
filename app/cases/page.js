@@ -40,11 +40,17 @@ export default async function CasesPage({ searchParams }) {
           </p>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-3">
-          {cases.map((caseItem) => (
-            <CaseCard key={caseItem.id} caseItem={caseItem} />
-          ))}
-        </div>
+        {cases.length === 0 ? (
+          <p className="text-zinc-400">
+            No cases are available yet. Check back soon.
+          </p>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-3">
+            {cases.map((caseItem) => (
+              <CaseCard key={caseItem.id} caseItem={caseItem} />
+            ))}
+          </div>
+        )}
       </div>
     </main>
   );

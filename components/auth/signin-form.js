@@ -7,6 +7,20 @@ import { useRouter, useSearchParams } from "next/navigation";
 const fieldClass =
   "w-full rounded-lg border border-white/15 bg-zinc-900 px-4 py-3 text-white outline-none placeholder:text-zinc-500 focus:border-red-400";
 
+// Only same-origin paths are allowed so `next` cannot redirect off-site.
+function safeRedirectPath(value) {
+  if (
+    typeof value !== "string" ||
+    !value.startsWith("/") ||
+    value.startsWith("//") ||
+    value.startsWith("/\\")
+  ) {
+    return null;
+  }
+
+  return value;
+}
+
 export default function SigninForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -35,7 +49,7 @@ export default function SigninForm() {
         return;
       }
 
-      router.replace("/cases?auth=login");
+      router.replace(safeRedirectPath(searchParams.get("next")) ?? "/cases?auth=login");
       router.refresh();
     } catch {
       setError("Unable to connect. Please try again.");

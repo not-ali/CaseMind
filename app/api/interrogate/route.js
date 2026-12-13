@@ -213,7 +213,7 @@ RULES:
     return NextResponse.json(
       {
         error:
-          "The suspect could not respond. Check the terminal for the exact API error.",
+          "The suspect could not respond. Please try again.",
       },
       { status: 500 }
     );
