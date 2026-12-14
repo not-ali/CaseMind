@@ -14,17 +14,18 @@ export default async function InvestigatePage({ searchParams }) {
 
   if (!investigation) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-black px-6 py-12 text-white">
+      <main className="bg-stripes flex flex-1 items-center justify-center px-6 py-20">
         <div className="max-w-lg text-center">
-          <h1 className="text-3xl font-bold">Case Not Found</h1>
+          <p className="eyebrow justify-center">File missing /// Error 404</p>
+          <h1 className="display mt-5 text-7xl">Case not found</h1>
 
-          <p className="mt-4 text-neutral-400">
+          <p className="mt-4 leading-relaxed text-muted">
             The investigation file you requested could not be found.
           </p>
 
           <Link
             href="/cases"
-            className="mt-6 inline-block rounded-lg bg-white px-5 py-3 font-semibold text-black transition hover:bg-neutral-200"
+            className="btn btn-light mt-8 px-6 py-3 text-lg"
           >
             Return to Cases
           </Link>

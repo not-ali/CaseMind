@@ -1,12 +1,21 @@
 import { Suspense } from "react";
+import { AuthShell } from "@/components/auth/auth-shell";
 import SigninForm from "@/components/auth/signin-form";
+
+export const metadata = {
+  title: "Sign In | CaseMind",
+};
 
 export default function SigninPage() {
   return (
-    <main className="flex min-h-[calc(100vh-64px)] items-center justify-center bg-zinc-950 px-5 py-12 text-white">
+    <AuthShell
+      eyebrow="Secure terminal /// Login"
+      title="Access the archive"
+      subtitle="Welcome back, detective. Sign in to continue your investigations."
+    >
       <Suspense fallback={null}>
         <SigninForm />
       </Suspense>
-    </main>
+    </AuthShell>
   );
 }

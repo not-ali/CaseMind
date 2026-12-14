@@ -39,16 +39,14 @@ export function AdminLoginForm() {
   }
 
   return (
-    <section className="mx-auto max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-8">
-      <p className="text-sm uppercase tracking-[0.3em] text-zinc-500">
-        Case Admin
-      </p>
+    <section className="panel mx-auto max-w-md animate-fade-up p-8">
+      <p className="eyebrow">Bureau command /// Restricted</p>
 
-      <h1 className="mt-3 text-3xl font-bold">Sign in to manage cases</h1>
+      <h1 className="display mt-5 text-5xl">Sign in to manage cases</h1>
 
-      <form onSubmit={handleSubmit} className="mt-8 space-y-4">
+      <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-4">
         <div>
-          <label htmlFor="admin-password" className="text-sm text-zinc-400">
+          <label htmlFor="admin-password" className="label-mono">
             Admin password
           </label>
 
@@ -59,12 +57,12 @@ export function AdminLoginForm() {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required
-            className="mt-2 w-full rounded-lg border border-zinc-700 bg-black px-4 py-3 text-white outline-none focus:border-zinc-500"
+            className="field mt-2"
           />
         </div>
 
         {error && (
-          <p role="alert" className="text-sm text-red-400">
+          <p role="alert" className="notice-error">
             {error}
           </p>
         )}
@@ -72,7 +70,7 @@ export function AdminLoginForm() {
         <button
           type="submit"
           disabled={submitting || !password}
-          className="w-full rounded-lg bg-white px-4 py-3 font-semibold text-black transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"
+          className="btn btn-crimson w-full py-3 text-lg"
         >
           {submitting ? "Signing in..." : "Sign in"}
         </button>

@@ -149,25 +149,26 @@ export function EvidenceBoard({
   return (
     <section
       aria-labelledby="evidence-board-heading"
-      className="mt-6 rounded-2xl border border-neutral-800 bg-neutral-900 p-6"
+      className="panel mt-6 p-5 md:p-8"
     >
-      <h2 id="evidence-board-heading" className="text-xl font-semibold">
-        Evidence Board
+      <p className="eyebrow">Case wall</p>
+      <h2 id="evidence-board-heading" className="display mt-3 text-4xl">
+        Evidence board
       </h2>
 
-      <p className="mt-1 text-sm text-neutral-500">
+      <p className="mt-2 text-sm leading-relaxed text-muted">
         Examined evidence is pinned here. Drag cards or use the arrow keys to arrange them. Select two cards to connect them.
       </p>
 
-      <p aria-live="polite" className="mt-3 min-h-5 text-sm text-neutral-400">
+      <p aria-live="polite" className="mt-3 min-h-5 font-mono text-xs text-accent">
         {selectedName
           ? `Select another card to connect it to ${selectedName}.`
           : ""}
       </p>
 
       {pinned.length === 0 ? (
-        <div className="mt-5 flex h-48 items-center justify-center rounded-xl border border-dashed border-neutral-700">
-          <p className="text-sm text-neutral-500">
+        <div className="bg-dots mt-5 flex h-48 items-center justify-center rounded-sm border border-dashed border-line">
+          <p className="text-sm text-muted">
             Examine evidence to pin it to the board.
           </p>
         </div>
@@ -178,7 +179,7 @@ export function EvidenceBoard({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            className="relative mt-5 h-96 overflow-hidden rounded-xl border border-dashed border-neutral-700 bg-black"
+            className="bg-dots relative mt-5 h-[28rem] overflow-hidden rounded-sm border border-line bg-background"
           >
             <svg
               aria-hidden="true"
@@ -203,7 +204,7 @@ export function EvidenceBoard({
                     y2={to.y}
                     vectorEffect="non-scaling-stroke"
                     strokeWidth="2"
-                    className="stroke-neutral-500"
+                    className="stroke-accent"
                   />
                 );
               })}
@@ -226,15 +227,16 @@ export function EvidenceBoard({
                   onKeyDown={(event) => handleKeyDown(event, item, index)}
                   style={{ left: `${point.x}%`, top: `${point.y}%` }}
                   className={
-                    "absolute w-36 -translate-x-1/2 -translate-y-1/2 touch-none cursor-grab rounded-lg border p-3 text-left text-xs shadow-lg transition-colors active:cursor-grabbing " +
+                    "absolute w-36 -translate-x-1/2 -translate-y-1/2 touch-none cursor-grab rounded-sm border p-3 text-left text-xs shadow-xl shadow-black transition-colors active:cursor-grabbing " +
                     (isSelected
-                      ? "border-white bg-neutral-800"
-                      : "border-neutral-700 bg-neutral-900 hover:border-neutral-500")
+                      ? "border-accent bg-primary/30"
+                      : "border-line bg-elevated hover:border-muted/60")
                   }
                 >
-                  <span className="block font-medium text-white">{item.name}</span>
+                  <span aria-hidden="true" className="absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rounded-full border border-background bg-accent" />
+                  <span className="block font-medium text-foreground">{item.name}</span>
 
-                  <span className="mt-1 block text-neutral-500">
+                  <span className="mt-1 block font-mono text-[10px] text-muted">
                     {count === 0 ? "Not connected" : connectionLabel(count)}
                   </span>
                 </button>
@@ -243,25 +245,25 @@ export function EvidenceBoard({
           </div>
 
           <div className="mt-5">
-            <h3 className="text-sm font-medium text-neutral-400">Connections</h3>
+            <h3 className="label-mono">Connections</h3>
 
             {connections.length === 0 ? (
-              <p className="mt-2 text-sm text-neutral-500">No connections yet.</p>
+              <p className="mt-2 text-sm text-muted">No connections yet.</p>
             ) : (
-              <ul className="mt-2 space-y-2">
+              <ul className="mt-2 flex flex-col gap-2">
                 {connections.map((link, index) => (
                   <li
                     key={`${link.from}-${link.to}`}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-neutral-800 px-3 py-2 text-sm"
+                    className="flex items-center justify-between gap-3 rounded-sm border border-line bg-elevated px-3 py-2 text-sm"
                   >
-                    <span className="text-neutral-300">
+                    <span className="text-foreground/85">
                       {nameById.get(link.from)} and {nameById.get(link.to)}
                     </span>
 
                     <button
                       type="button"
                       onClick={() => onRemoveConnection(index)}
-                      className="text-xs text-neutral-400 transition hover:text-white"
+                      className="font-mono text-[11px] tracking-[0.15em] text-muted uppercase transition-colors hover:text-accent"
                     >
                       Remove
                     </button>

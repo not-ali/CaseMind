@@ -319,101 +319,86 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
   };
 
   const progressNotice = progressError ? (
-    <div className="mt-4 rounded-lg border border-red-800 bg-red-950/30 p-4">
-      <p className="text-sm text-red-300">{progressError}</p>
+    <div role="alert" className="notice-error mt-4">
+      <p>{progressError}</p>
 
       <button
         type="button"
         onClick={retryProgressSave}
         disabled={progressSaving}
-        className="mt-3 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black disabled:opacity-50"
+        className="btn btn-light btn-sm mt-3"
       >
         {progressSaving ? "Saving..." : "Retry Save"}
       </button>
     </div>
   ) : null;
 
+  const caseCode = `CM-${String(caseId).padStart(2, "0")}`;
+
   if (result === "correct" || result === "revealed") {
     const culprit = revealed?.culprit;
 
     return (
-      <main className="min-h-screen bg-black px-6 py-12 text-white">
-        <div className="mx-auto max-w-3xl">
-          <Link
-            href="/cases"
-            className="text-sm text-neutral-400 transition hover:text-white"
-          >
-            ← Back to Cases
+      <main className="bg-stripes flex-1 px-5 py-14 md:px-8">
+        <div className="mx-auto max-w-3xl animate-fade-up">
+          <Link href="/cases" className="label-mono transition-colors hover:text-foreground">
+            {"<- Back to case files"}
           </Link>
 
-          <div className="mt-8 rounded-2xl border border-neutral-800 bg-neutral-900 p-6 md:p-8">
-            <p className="text-sm uppercase tracking-[0.3em] text-neutral-400">
-              {result === "correct" ? "Case Solved" : "Mystery Uncovered"}
-            </p>
-
-            <h1 className="mt-3 text-3xl font-bold md:text-4xl">
-              {result === "correct"
-                ? "You found the culprit."
-                : "The Culprit Revealed"}
-            </h1>
-
-            <p className="mt-4 leading-7 text-neutral-400">
-              {result === "correct"
-                ? "Your accusation was correct. Your investigation led you to the right conclusion."
-                : "The investigation is over. Here is what really happened."}
-            </p>
-
-            <p className="mt-4 text-sm text-neutral-400">
-              Investigation time:{" "}
-              <span className="font-mono text-white">
-                {formatTime(elapsedSeconds)}
-              </span>
-            </p>
-
-            <div className="mt-8 rounded-xl bg-neutral-800 p-6">
-              <p className="text-sm text-neutral-400">The Culprit</p>
-
-              <h2 className="mt-2 text-2xl font-semibold">
-                {culprit?.name || "Unknown"}
-              </h2>
-
-              <p className="mt-1 text-neutral-400">
-                {culprit?.role || ""}
+          <article className="panel relative mt-8 overflow-hidden">
+            <div className="border-b border-line bg-primary/15 px-6 py-4 md:px-10">
+              <p className="eyebrow">
+                {`${caseCode} /// ${result === "correct" ? "Case solved" : "Mystery uncovered"}`}
               </p>
             </div>
 
-            {result === "correct" && (
-              <div className="mt-6 rounded-xl bg-neutral-800 p-6">
-                <p className="text-sm text-neutral-400">
-                  Your Reasoning
-                </p>
+            <div className="p-6 md:p-10">
+              <h1 className="display text-6xl text-balance md:text-8xl">
+                {result === "correct" ? "You found the culprit" : "The culprit revealed"}
+              </h1>
 
-                <p className="mt-3 leading-7 text-neutral-300">
-                  {reasoning}
-                </p>
+              <p className="mt-5 leading-relaxed text-muted">
+                {result === "correct"
+                  ? "Your accusation was correct. Your investigation led you to the right conclusion."
+                  : "The investigation is over. Here is what really happened."}
+              </p>
+
+              <p className="mt-4 label-mono">
+                {"Investigation time "}
+                <span className="font-mono text-base tracking-normal text-foreground tabular-nums">
+                  {formatTime(elapsedSeconds)}
+                </span>
+              </p>
+
+              <div className="mt-10 border-l-2 border-accent bg-elevated p-6">
+                <p className="label-mono">The culprit</p>
+                <h2 className="display mt-2 text-5xl">{culprit?.name || "Unknown"}</h2>
+                <p className="mt-1 text-sm text-muted">{culprit?.role || ""}</p>
               </div>
-            )}
 
-            <div className="mt-6 rounded-xl border border-neutral-700 bg-black p-6">
-              <p className="text-sm text-neutral-400">
-                What Actually Happened
-              </p>
+              {result === "correct" && (
+                <div className="mt-6 rounded-sm border border-line p-6">
+                  <p className="label-mono">Your reasoning</p>
+                  <p className="mt-3 leading-relaxed text-foreground/85">{reasoning}</p>
+                </div>
+              )}
 
-              <p className="mt-3 leading-7 text-neutral-300">
-                {revealed?.solution}
-              </p>
+              <div className="mt-6 rounded-sm border border-line bg-background p-6">
+                <p className="label-mono">What actually happened</p>
+                <p className="mt-3 leading-relaxed text-foreground/85">{revealed?.solution}</p>
+              </div>
+
+              {progressNotice}
+
+              <button
+                onClick={restartInvestigation}
+                disabled={progressSaving}
+                className="btn btn-light mt-10 px-6 py-3 text-lg"
+              >
+                Play This Case Again
+              </button>
             </div>
-
-            {progressNotice}
-
-            <button
-              onClick={restartInvestigation}
-              disabled={progressSaving}
-              className="mt-8 rounded-lg bg-white px-5 py-3 font-semibold text-black transition hover:bg-neutral-200 disabled:opacity-50"
-            >
-              Play This Case Again
-            </button>
-          </div>
+          </article>
         </div>
       </main>
     );
@@ -425,516 +410,469 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
     );
 
     return (
-      <main className="min-h-screen bg-black px-6 py-12 text-white">
-        <div className="mx-auto max-w-3xl">
-          <Link
-            href="/cases"
-            className="text-sm text-neutral-400 transition hover:text-white"
-          >
-            ← Back to Cases
+      <main className="bg-stripes flex-1 px-5 py-14 md:px-8">
+        <div className="mx-auto max-w-3xl animate-fade-up">
+          <Link href="/cases" className="label-mono transition-colors hover:text-foreground">
+            {"<- Back to case files"}
           </Link>
 
-          <div className="mt-8 rounded-2xl border border-neutral-800 bg-neutral-900 p-6 md:p-8">
-            <p className="text-sm uppercase tracking-[0.3em] text-neutral-400">
-              Investigation Update
-            </p>
-
-            <h1 className="mt-3 text-3xl font-bold md:text-4xl">
-              Your accusation was incorrect.
-            </h1>
-
-            <p className="mt-4 leading-7 text-neutral-400">
-              {accused?.name || "Your chosen suspect"} was not responsible
-              for what happened. Reconsider the information you collected
-              before reaching another conclusion.
-            </p>
-
-            <p className="mt-4 text-sm text-neutral-400">
-              Investigation time:{" "}
-              <span className="font-mono text-white">
-                {formatTime(elapsedSeconds)}
-              </span>
-            </p>
-
-            <div className="mt-8 rounded-xl bg-neutral-800 p-6">
-              <p className="text-sm text-neutral-400">
-                Your Reasoning
-              </p>
-
-              <p className="mt-3 leading-7 text-neutral-300">
-                {reasoning}
-              </p>
+          <article className="panel mt-8 overflow-hidden">
+            <div className="border-b border-line px-6 py-4 md:px-10">
+              <p className="eyebrow">{`${caseCode} /// Investigation update`}</p>
             </div>
 
-            <div className="mt-6 rounded-xl border border-neutral-700 bg-black p-6">
-              <p className="text-sm text-neutral-400">
-                Why This Conclusion Was Incorrect
+            <div className="p-6 md:p-10">
+              <h1 className="display text-6xl text-balance md:text-8xl">
+                Your accusation was incorrect
+              </h1>
+
+              <p className="mt-5 leading-relaxed text-muted">
+                {accused?.name || "Your chosen suspect"} was not responsible
+                for what happened. Reconsider the information you collected
+                before reaching another conclusion.
               </p>
 
-              <p className="mt-3 leading-7 text-neutral-300">
-                The information you considered does not establish that{" "}
-                {accused?.name || "your chosen suspect"} was responsible.
-                Suspicious details are not necessarily proof of guilt.
-                Review the case before deciding what to do next.
+              <p className="mt-4 label-mono">
+                {"Investigation time "}
+                <span className="font-mono text-base tracking-normal text-foreground tabular-nums">
+                  {formatTime(elapsedSeconds)}
+                </span>
               </p>
+
+              <div className="mt-10 rounded-sm border border-line bg-elevated p-6">
+                <p className="label-mono">Your reasoning</p>
+                <p className="mt-3 leading-relaxed text-foreground/85">{reasoning}</p>
+              </div>
+
+              <div className="mt-6 border-l-2 border-accent bg-background p-6">
+                <p className="label-mono">Why this conclusion was incorrect</p>
+                <p className="mt-3 leading-relaxed text-foreground/85">
+                  The information you considered does not establish that{" "}
+                  {accused?.name || "your chosen suspect"} was responsible.
+                  Suspicious details are not necessarily proof of guilt.
+                  Review the case before deciding what to do next.
+                </p>
+              </div>
+
+              {progressNotice}
+
+              <div className="mt-10">
+                <button
+                  onClick={revealCulprit}
+                  disabled={progressSaving}
+                  className="btn btn-crimson px-6 py-3 text-lg"
+                >
+                  {progressSaving && pendingRequest?.reveal
+                    ? "Saving..."
+                    : "Reveal the Culprit"}
+                </button>
+
+                <p className="mt-3 text-sm leading-relaxed text-muted">
+                  Your incorrect accusation has been saved. Revealing the
+                  culprit will also be recorded as a completed investigation.
+                </p>
+              </div>
             </div>
-
-            {progressNotice}
-
-            <div className="mt-8">
-              <button
-                onClick={revealCulprit}
-                disabled={progressSaving}
-                className="rounded-lg border border-neutral-600 px-5 py-3 font-semibold text-white transition hover:bg-neutral-800 disabled:opacity-50"
-              >
-                {progressSaving && pendingRequest?.reveal
-                  ? "Saving..."
-                  : "Reveal the Culprit"}
-              </button>
-
-              <p className="mt-3 text-sm text-neutral-500">
-                Your incorrect accusation has been saved. Revealing the
-                culprit will also be recorded as a completed investigation.
-              </p>
-            </div>
-          </div>
+          </article>
         </div>
       </main>
     );
   }
 
+  const questionList = selectedSuspect ? questions[selectedSuspect.id] : null;
+
   return (
-    <main className="min-h-screen bg-black px-4 py-8 text-white sm:px-6 sm:py-10">
-      <div className="mx-auto max-w-6xl">
-        <header className="mb-10">
+    <main className="bg-stripes flex-1 px-4 py-8 sm:px-6 md:py-12">
+      <div className="mx-auto max-w-7xl">
+        <header className="border-b border-line pb-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <Link
-                href="/cases"
-                className="text-sm font-medium text-neutral-400 transition hover:text-white"
+            <Link href="/cases" className="label-mono transition-colors hover:text-foreground">
+              {"<- Case files"}
+            </Link>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div
+                className="flex items-center gap-3 rounded-sm border border-line bg-surface px-4 py-2"
+                aria-label="Investigation time"
               >
-                ← Cases
-              </Link>
-
-              <p className="mt-5 text-sm uppercase tracking-[0.3em] text-neutral-500">
-                Case #{String(caseId).padStart(2, "0")}
-              </p>
-
-              <div className="mt-4 inline-flex items-center gap-3 rounded-lg border border-neutral-800 bg-neutral-900 px-4 py-3">
-                <span className="text-sm text-neutral-400">
-                  Investigation Time
-                </span>
-
-                <span className="font-mono text-lg font-semibold tabular-nums text-white">
+                <span className="size-1.5 animate-blink rounded-full bg-accent" aria-hidden="true" />
+                <span className="label-mono">Time</span>
+                <span className="font-mono text-lg tabular-nums text-foreground">
                   {formatTime(elapsedSeconds)}
                 </span>
               </div>
-            </div>
-
-            <button
-              onClick={restartInvestigation}
-              disabled={progressSaving}
-              className="rounded-lg border border-neutral-800 px-4 py-2 text-sm text-neutral-300 transition hover:bg-neutral-900 hover:text-white disabled:opacity-50"
-            >
-              Restart Case
-            </button>
-          </div>
-
-          <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
-            {caseData.title}
-          </h1>
-
-          <p className="mt-3 max-w-3xl leading-7 text-neutral-400">
-            {caseData.description}
-          </p>
-        </header>
-
-        <div className="grid gap-6 md:grid-cols-2">
-          <section className="rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-xl font-semibold">Evidence</h2>
-
-              <span className="text-sm text-neutral-500">
-                {discoveredClues.length} / {evidence.length} examined
-              </span>
-            </div>
-
-            {evidence.length > 0 ? (
-              <div className="mt-5 space-y-3">
-                {evidence.map((item, index) => {
-                  const itemId = item.id ?? index;
-                  const itemName = item.name || item.title || "Evidence";
-                  const isDiscovered = discoveredClues.includes(itemId);
-
-                  return (
-                    <button
-                      key={itemId}
-                      onClick={() => selectEvidence(item)}
-                      className={
-                        "w-full rounded-xl border p-4 text-left transition " +
-                        (selectedEvidence?.id === item.id
-                          ? "border-white bg-neutral-800"
-                          : "border-neutral-800 bg-neutral-800 hover:border-neutral-600 hover:bg-neutral-700")
-                      }
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="font-medium">{itemName}</p>
-
-                        <span className="text-xs text-neutral-400">
-                          {isDiscovered ? "Examined" : "Inspect →"}
-                        </span>
-                      </div>
-
-                      <p className="mt-2 text-sm text-neutral-500">
-                        {isDiscovered
-                          ? "You have examined this item."
-                          : "Select to inspect evidence"}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="mt-5 rounded-xl border border-dashed border-neutral-700 p-6 text-center">
-                <p className="text-neutral-300">No evidence added yet</p>
-
-                <p className="mt-2 text-sm leading-6 text-neutral-500">
-                  Evidence and clues will appear here once we develop the
-                  case content.
-                </p>
-              </div>
-            )}
-          </section>
-
-          <section className="rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
-            <h2 className="text-xl font-semibold">Suspects</h2>
-
-            <p className="mt-2 text-sm text-neutral-500">
-              Review the people connected to this case.
-            </p>
-
-            <div className="mt-5 space-y-3">
-              {caseData.suspects.map((suspect) => (
-                <button
-                  key={suspect.id}
-                  onClick={() => selectSuspect(suspect)}
-                  className={
-                    "w-full rounded-xl border p-4 text-left transition " +
-                    (selectedSuspect?.id === suspect.id
-                      ? "border-white bg-neutral-800"
-                      : "border-neutral-800 bg-neutral-800 hover:border-neutral-600 hover:bg-neutral-700")
-                  }
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="font-medium">{suspect.name}</p>
-
-                      <p className="mt-1 text-sm text-neutral-400">
-                        {suspect.role}
-                      </p>
-                    </div>
-
-                    <span className="text-sm text-neutral-400">→</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </section>
-        </div>
-
-        <section className="mt-6 rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h2 className="text-xl font-semibold">Detective Notebook</h2>
-
-              <p className="mt-1 text-sm text-neutral-500">
-                Record anything you think may be important.
-              </p>
-            </div>
-
-            <button
-              onClick={() => setShowNotes(!showNotes)}
-              className="rounded-lg bg-neutral-800 px-4 py-2 text-sm transition hover:bg-neutral-700"
-            >
-              {showNotes ? "Close Notebook" : "Open Notebook"}
-            </button>
-          </div>
-
-          {showNotes && (
-            <div className="mt-5">
-              <textarea
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-                placeholder="Write your observations and deductions here..."
-                rows={6}
-                className="w-full resize-y rounded-xl border border-neutral-700 bg-black p-4 text-sm text-white outline-none placeholder:text-neutral-600 focus:border-neutral-500"
-              />
-            </div>
-          )}
-        </section>
-
-        <section className="mt-6 rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
-          {!selectedEvidence && !selectedSuspect && (
-            <div>
-              <h2 className="text-xl font-semibold">Investigation</h2>
-
-              <p className="mt-3 leading-7 text-neutral-400">
-                Examine evidence and question suspects carefully. Important
-                information may only become meaningful when combined with
-                other details.
-              </p>
-            </div>
-          )}
-
-          {selectedEvidence && (
-            <div>
-              <p className="text-sm uppercase tracking-widest text-neutral-500">
-                Evidence Inspection
-              </p>
-
-              <h2 className="mt-2 text-2xl font-semibold">
-                {selectedEvidence.name || selectedEvidence.title || "Evidence"}
-              </h2>
-
-              <p className="mt-4 max-w-3xl leading-7 text-neutral-400">
-                {selectedEvidence.description || "No further details available."}
-              </p>
 
               <button
-                onClick={() => setSelectedEvidence(null)}
-                className="mt-6 rounded-lg bg-neutral-800 px-4 py-2 text-sm transition hover:bg-neutral-700"
+                onClick={restartInvestigation}
+                disabled={progressSaving}
+                className="btn btn-ghost btn-sm"
               >
-                Close Evidence
+                Restart Case
               </button>
             </div>
-          )}
+          </div>
 
-          {selectedSuspect && (
-            <div>
-              <p className="text-sm uppercase tracking-widest text-neutral-500">
-                Interrogation
-              </p>
+          <p className="eyebrow mt-8">{`${caseCode} /// Active investigation`}</p>
 
-              <h2 className="mt-2 text-2xl font-semibold">
-                {selectedSuspect.name}
-              </h2>
+          <h1 className="display mt-4 text-6xl text-balance md:text-8xl">{caseData.title}</h1>
 
-              <p className="mt-1 text-neutral-400">
-                {selectedSuspect.role}
-              </p>
+          <p className="mt-4 max-w-3xl leading-relaxed text-muted">{caseData.description}</p>
+        </header>
 
-              <SuspectProfile suspect={selectedSuspect} />
+        <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+          <div className="flex flex-col gap-6">
+            <section aria-labelledby="evidence-heading" className="panel p-5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="evidence-heading" className="display text-3xl">Evidence</h2>
+                <span className="font-mono text-xs text-muted tabular-nums">
+                  {discoveredClues.length} / {evidence.length} examined
+                </span>
+              </div>
 
-              {Array.isArray(questions[selectedSuspect.id]) &&
-              questions[selectedSuspect.id].length > 0 ? (
-                <div className="mt-6">
-                  <p className="mb-3 text-sm font-medium text-neutral-400">
-                    Suggested questions
-                  </p>
+              <div className="mt-3 h-1 bg-line" aria-hidden="true">
+                <div
+                  className="h-full bg-accent transition-all duration-500"
+                  style={{
+                    width: `${evidence.length ? (discoveredClues.length / evidence.length) * 100 : 0}%`,
+                  }}
+                />
+              </div>
 
-                  <div className="flex flex-wrap gap-2">
-                    {questions[selectedSuspect.id].map((item, index) => (
-                      <button
-                        key={index}
-                        type="button"
-                        onClick={() => askPresetQuestion(item)}
-                        className="rounded-full border border-neutral-700 px-4 py-2 text-left text-sm text-neutral-300 transition hover:border-neutral-500 hover:bg-neutral-800"
-                      >
-                        {item.question}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+              {evidence.length > 0 ? (
+                <ul className="mt-5 flex flex-col gap-2">
+                  {evidence.map((item, index) => {
+                    const itemId = item.id ?? index;
+                    const itemName = item.name || item.title || "Evidence";
+                    const isDiscovered = discoveredClues.includes(itemId);
+                    const isActive = selectedEvidence?.id === item.id;
+
+                    return (
+                      <li key={itemId}>
+                        <button
+                          onClick={() => selectEvidence(item)}
+                          aria-pressed={isActive}
+                          className={
+                            "flex w-full items-center justify-between gap-3 rounded-sm border px-4 py-3 text-left transition-colors " +
+                            (isActive
+                              ? "border-accent bg-primary/15"
+                              : "border-line bg-elevated hover:border-muted/50")
+                          }
+                        >
+                          <span className="flex items-center gap-3">
+                            <span className="font-mono text-[11px] text-muted">
+                              {`EV-${String(index + 1).padStart(2, "0")}`}
+                            </span>
+                            <span className="font-medium text-foreground">{itemName}</span>
+                          </span>
+                          <span
+                            className={`font-mono text-[10px] tracking-[0.15em] uppercase ${
+                              isDiscovered ? "text-muted" : "text-accent"
+                            }`}
+                          >
+                            {isDiscovered ? "Examined" : "Inspect"}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
               ) : (
-                <div className="mt-6 rounded-xl border border-dashed border-neutral-700 p-6">
-                  <p className="font-medium">Interrogation coming soon</p>
-
-                  <p className="mt-2 text-sm leading-6 text-neutral-400">
-                    We will add this suspect&apos;s questions and answers
-                    when we develop the investigation content.
+                <div className="mt-5 rounded-sm border border-dashed border-line p-6 text-center">
+                  <p className="text-foreground">No evidence added yet</p>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">
+                    Evidence and clues will appear here once we develop the
+                    case content.
                   </p>
                 </div>
               )}
+            </section>
 
-              <div className="mt-6 overflow-hidden rounded-2xl border border-neutral-800 bg-black">
-                <div className="border-b border-neutral-800 px-5 py-4">
-                  <h3 className="font-semibold">Interrogation Room</h3>
+            <section aria-labelledby="suspects-heading" className="panel p-5">
+              <h2 id="suspects-heading" className="display text-3xl">Suspects</h2>
+              <p className="mt-1 text-sm text-muted">Review the people connected to this case.</p>
 
-                  <p className="mt-1 text-xs text-neutral-500">
-                    Speaking with {selectedSuspect.name}
-                  </p>
-                </div>
+              <ul className="mt-5 flex flex-col gap-2">
+                {caseData.suspects.map((suspect) => {
+                  const isActive = selectedSuspect?.id === suspect.id;
 
-                <div className="max-h-96 min-h-40 space-y-4 overflow-y-auto p-5">
-                  {chatMessages.length === 0 && (
-                    <div className="flex min-h-28 flex-col items-center justify-center text-center">
-                      <p className="text-sm text-neutral-300">
-                        Start the interrogation
-                      </p>
-
-                      <p className="mt-2 max-w-sm text-xs leading-5 text-neutral-500">
-                        Choose a suggested question above or ask the suspect
-                        something yourself.
-                      </p>
-                    </div>
-                  )}
-
-                  {chatMessages.map((message, index) => (
-                    <div
-                      key={index}
-                      className={
-                        message.role === "user"
-                          ? "flex justify-end"
-                          : "flex justify-start"
-                      }
-                    >
-                      <div
+                  return (
+                    <li key={suspect.id}>
+                      <button
+                        onClick={() => selectSuspect(suspect)}
+                        aria-pressed={isActive}
                         className={
-                          "max-w-[90%] rounded-2xl px-4 py-3 " +
-                          (message.role === "user"
-                            ? "rounded-br-sm bg-neutral-700 text-white"
-                            : "rounded-bl-sm border border-neutral-800 bg-neutral-900 text-neutral-300")
+                          "flex w-full items-center gap-4 rounded-sm border p-3 text-left transition-colors " +
+                          (isActive
+                            ? "border-accent bg-primary/15"
+                            : "border-line bg-elevated hover:border-muted/50")
                         }
                       >
-                        <p className="mb-1 text-xs font-medium text-neutral-500">
-                          {message.role === "user"
-                            ? "Detective"
-                            : selectedSuspect.name}
-                          {message.source === "preset" ? " · Case file" : ""}
-                        </p>
+                        <span
+                          aria-hidden="true"
+                          className="flex size-11 shrink-0 items-center justify-center rounded-sm border border-line bg-background font-display text-xl text-muted"
+                        >
+                          {suspect.name?.charAt(0) ?? "?"}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium text-foreground">{suspect.name}</span>
+                          <span className="block truncate text-sm text-muted">{suspect.role}</span>
+                        </span>
+                        <span aria-hidden="true" className="font-mono text-xs text-muted">{"->"}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
 
-                        <p className="whitespace-pre-wrap text-sm leading-6">
-                          {message.text}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-
-                  {chatLoading && (
-                    <p className="text-sm text-neutral-500">
-                      {selectedSuspect.name} is responding...
-                    </p>
-                  )}
+            <section aria-labelledby="notebook-heading" className="panel p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 id="notebook-heading" className="display text-3xl">Detective notebook</h2>
+                  <p className="mt-1 text-sm text-muted">Record anything you think may be important.</p>
                 </div>
 
-                {chatError && (
-                  <p className="px-5 pb-3 text-sm text-red-400">
-                    {chatError}
-                  </p>
-                )}
-
-                <form
-                  onSubmit={sendAIQuestion}
-                  className="border-t border-neutral-800 p-4"
+                <button
+                  onClick={() => setShowNotes(!showNotes)}
+                  aria-expanded={showNotes}
+                  className="btn btn-ghost btn-sm"
                 >
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="text"
-                      value={chatInput}
-                      onChange={(event) => setChatInput(event.target.value)}
-                      maxLength={1000}
-                      placeholder={`Ask ${selectedSuspect.name} a question...`}
-                      disabled={chatLoading || progressSaving}
-                      className="min-w-0 flex-1 rounded-xl border border-neutral-800 bg-neutral-900 px-4 py-3 text-sm text-white outline-none placeholder:text-neutral-600 focus:border-neutral-600 disabled:opacity-50"
-                    />
-
-                    <button
-                      type="submit"
-                      disabled={
-                        chatLoading || !chatInput.trim() || progressSaving
-                      }
-                      className="rounded-xl bg-white px-4 py-3 text-sm font-semibold text-black transition hover:bg-neutral-200 disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500"
-                    >
-                      Send
-                    </button>
-                  </div>
-                </form>
+                  {showNotes ? "Close Notebook" : "Open Notebook"}
+                </button>
               </div>
 
-              <button
-                onClick={() => setSelectedSuspect(null)}
-                className="mt-6 rounded-lg bg-neutral-800 px-4 py-2 text-sm transition hover:bg-neutral-700"
-              >
-                End Interrogation
-              </button>
-            </div>
-          )}
-        </section>
+              {showNotes && (
+                <textarea
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  aria-label="Detective notes"
+                  placeholder="Write your observations and deductions here..."
+                  rows={6}
+                  className="field mt-5 resize-y font-mono text-sm"
+                />
+              )}
+            </section>
+          </div>
+
+          <section aria-live="polite" className="panel flex flex-col p-5 md:p-8">
+            {!selectedEvidence && !selectedSuspect && (
+              <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
+                <p className="eyebrow">Awaiting orders</p>
+                <h2 className="display mt-4 text-5xl">Investigation</h2>
+                <p className="mt-4 max-w-md leading-relaxed text-muted">
+                  Examine evidence and question suspects carefully. Important
+                  information may only become meaningful when combined with
+                  other details.
+                </p>
+              </div>
+            )}
+
+            {selectedEvidence && (
+              <div className="animate-fade-in">
+                <p className="eyebrow">Evidence inspection</p>
+                <h2 className="display mt-4 text-5xl md:text-6xl">
+                  {selectedEvidence.name || selectedEvidence.title || "Evidence"}
+                </h2>
+                <p className="mt-6 max-w-3xl border-l border-accent pl-5 leading-relaxed text-foreground/85">
+                  {selectedEvidence.description || "No further details available."}
+                </p>
+                <button
+                  onClick={() => setSelectedEvidence(null)}
+                  className="btn btn-ghost btn-sm mt-8"
+                >
+                  Close Evidence
+                </button>
+              </div>
+            )}
+
+            {selectedSuspect && (
+              <div className="flex flex-col animate-fade-in">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <p className="eyebrow">Interrogation</p>
+                    <h2 className="display mt-4 text-5xl md:text-6xl">{selectedSuspect.name}</h2>
+                    <p className="mt-1 text-muted">{selectedSuspect.role}</p>
+                  </div>
+                  <button
+                    onClick={() => setSelectedSuspect(null)}
+                    className="btn btn-ghost btn-sm"
+                  >
+                    End Interrogation
+                  </button>
+                </div>
+
+                <SuspectProfile suspect={selectedSuspect} />
+
+                {Array.isArray(questionList) && questionList.length > 0 ? (
+                  <div className="mt-6">
+                    <p className="label-mono mb-3">Suggested questions</p>
+                    <div className="flex flex-wrap gap-2">
+                      {questionList.map((item, index) => (
+                        <button
+                          key={index}
+                          type="button"
+                          onClick={() => askPresetQuestion(item)}
+                          className="rounded-sm border border-line bg-elevated px-3 py-2 text-left text-sm text-foreground/85 transition-colors hover:border-accent hover:text-foreground"
+                        >
+                          {item.question}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-6 rounded-sm border border-dashed border-line p-6">
+                    <p className="font-medium">Interrogation coming soon</p>
+                    <p className="mt-2 text-sm leading-relaxed text-muted">
+                      We will add this suspect&apos;s questions and answers
+                      when we develop the investigation content.
+                    </p>
+                  </div>
+                )}
+
+                <div className="mt-6 overflow-hidden rounded-sm border border-line bg-background">
+                  <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
+                    <h3 className="display text-2xl">Interrogation room</h3>
+                    <p className="flex items-center gap-2 font-mono text-[11px] tracking-[0.15em] text-accent uppercase">
+                      <span className="size-1.5 animate-blink rounded-full bg-accent" aria-hidden="true" />
+                      {`Recording /// ${selectedSuspect.name}`}
+                    </p>
+                  </div>
+
+                  <div className="flex max-h-[28rem] min-h-48 flex-col gap-4 overflow-y-auto p-5">
+                    {chatMessages.length === 0 && (
+                      <div className="flex flex-1 flex-col items-center justify-center text-center">
+                        <p className="text-sm text-foreground">Start the interrogation</p>
+                        <p className="mt-2 max-w-sm text-xs leading-relaxed text-muted">
+                          Choose a suggested question above or ask the suspect
+                          something yourself.
+                        </p>
+                      </div>
+                    )}
+
+                    {chatMessages.map((message, index) => (
+                      <div
+                        key={index}
+                        className={message.role === "user" ? "flex justify-end" : "flex justify-start"}
+                      >
+                        <div
+                          className={
+                            "max-w-[90%] rounded-sm px-4 py-3 " +
+                            (message.role === "user"
+                              ? "border border-primary/60 bg-primary/20 text-foreground"
+                              : "border border-line bg-elevated text-foreground/85")
+                          }
+                        >
+                          <p className="mb-1 font-mono text-[10px] tracking-[0.15em] text-muted uppercase">
+                            {message.role === "user" ? "Detective" : selectedSuspect.name}
+                            {message.source === "preset" ? " /// Case file" : ""}
+                          </p>
+                          <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.text}</p>
+                        </div>
+                      </div>
+                    ))}
+
+                    {chatLoading && (
+                      <p className="font-mono text-xs text-muted">
+                        {selectedSuspect.name} is responding...
+                      </p>
+                    )}
+                  </div>
+
+                  {chatError && (
+                    <p role="alert" className="px-5 pb-3 text-sm text-accent">{chatError}</p>
+                  )}
+
+                  <form onSubmit={sendAIQuestion} className="border-t border-line p-3">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={chatInput}
+                        onChange={(event) => setChatInput(event.target.value)}
+                        maxLength={1000}
+                        aria-label={`Ask ${selectedSuspect.name} a question`}
+                        placeholder={`Ask ${selectedSuspect.name} a question...`}
+                        disabled={chatLoading || progressSaving}
+                        className="field min-w-0 flex-1"
+                      />
+                      <button
+                        type="submit"
+                        disabled={chatLoading || !chatInput.trim() || progressSaving}
+                        className="btn btn-crimson px-5 py-3"
+                      >
+                        Send
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
 
         {boardError && (
-              <p role="alert" className="mt-4 text-sm text-red-400">
-                {boardError}
-              </p>
-            )}
-            <EvidenceBoard
-              evidence={evidence}
-              discoveredIds={discoveredClues}
-              positions={board.positions}
-              connections={board.connections}
-              onMovePin={movePin}
-              onConnect={connectPins}
-              onRemoveConnection={removeConnection}
-            />
+          <p role="alert" className="notice-error mt-6">
+            {boardError}
+          </p>
+        )}
 
-        <section className="mt-6 rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+        <EvidenceBoard
+          evidence={evidence}
+          discoveredIds={discoveredClues}
+          positions={board.positions}
+          connections={board.connections}
+          onMovePin={movePin}
+          onConnect={connectPins}
+          onRemoveConnection={removeConnection}
+        />
+
+        <section aria-labelledby="accusation-heading" className="panel mt-6 overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-primary/10 p-5 md:px-8">
             <div>
-              <h2 className="text-xl font-semibold">Final Accusation</h2>
-
-              <p className="mt-1 text-sm text-neutral-500">
-                Make an accusation when you can explain your conclusion.
-              </p>
+              <p className="eyebrow">Final stage</p>
+              <h2 id="accusation-heading" className="display mt-3 text-4xl">Final accusation</h2>
+              <p className="mt-1 text-sm text-muted">Make an accusation when you can explain your conclusion.</p>
             </div>
 
             <button
               onClick={() => setShowAccusation(!showAccusation)}
               disabled={progressSaving}
-              className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black transition hover:bg-neutral-200 disabled:opacity-50"
+              aria-expanded={showAccusation}
+              className={showAccusation ? "btn btn-ghost btn-sm" : "btn btn-crimson px-6 py-3 text-lg"}
             >
               {showAccusation ? "Close" : "Make Accusation"}
             </button>
           </div>
 
-          {!result && progressNotice}
+          <div className="px-5 md:px-8">{!result && progressNotice}</div>
 
           {showAccusation && (
-            <form
-              onSubmit={makeAccusation}
-              className="mt-6 border-t border-neutral-800 pt-6"
-            >
-              <label className="text-sm text-neutral-400">
-                Who do you accuse?
-              </label>
+            <form onSubmit={makeAccusation} className="p-5 animate-fade-in md:p-8">
+              <fieldset>
+                <legend className="label-mono">Who do you accuse?</legend>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {caseData.suspects.map((suspect) => (
+                    <button
+                      key={suspect.id}
+                      type="button"
+                      aria-pressed={accusedSuspect === suspect.id}
+                      onClick={() => setAccusedSuspect(suspect.id)}
+                      className={
+                        "rounded-sm border p-4 text-left transition-colors " +
+                        (accusedSuspect === suspect.id
+                          ? "border-accent bg-primary/20"
+                          : "border-line bg-elevated hover:border-muted/50")
+                      }
+                    >
+                      <p className="display text-2xl">{suspect.name}</p>
+                      <p className="mt-1 text-xs text-muted">{suspect.role}</p>
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
 
-              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {caseData.suspects.map((suspect) => (
-                  <button
-                    key={suspect.id}
-                    type="button"
-                    onClick={() => setAccusedSuspect(suspect.id)}
-                    className={
-                      "rounded-xl border p-4 text-left transition " +
-                      (accusedSuspect === suspect.id
-                        ? "border-white bg-neutral-800"
-                        : "border-neutral-800 bg-black hover:border-neutral-600 hover:bg-neutral-800")
-                    }
-                  >
-                    <p className="font-medium">{suspect.name}</p>
-
-                    <p className="mt-1 text-xs text-neutral-500">
-                      {suspect.role}
-                    </p>
-                  </button>
-                ))}
-              </div>
-
-              <label
-                htmlFor="reasoning"
-                className="mt-6 block text-sm text-neutral-400"
-              >
+              <label htmlFor="reasoning" className="label-mono mt-8 block">
                 Why are you accusing this person?
               </label>
-
               <textarea
                 id="reasoning"
                 value={reasoning}
@@ -942,15 +880,13 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
                 required
                 placeholder="Explain the evidence and reasoning behind your accusation..."
                 rows={5}
-                className="mt-3 w-full resize-y rounded-xl border border-neutral-700 bg-black p-4 text-sm text-white outline-none placeholder:text-neutral-600 focus:border-neutral-500"
+                className="field mt-3 resize-y"
               />
 
               <button
                 type="submit"
-                disabled={
-                  !accusedSuspect || !reasoning.trim() || progressSaving
-                }
-                className="mt-5 rounded-lg bg-white px-5 py-3 font-semibold text-black transition hover:bg-neutral-200 disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500"
+                disabled={!accusedSuspect || !reasoning.trim() || progressSaving}
+                className="btn btn-crimson mt-6 px-6 py-3 text-lg"
               >
                 {progressSaving ? "Saving Investigation..." : "Submit Accusation"}
               </button>
@@ -958,10 +894,8 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
           )}
         </section>
 
-        <footer className="py-8 text-center">
-          <p className="text-xs uppercase tracking-widest text-neutral-600">
-            CaseMind — Every Detail Matters
-          </p>
+        <footer className="py-10 text-center">
+          <p className="label-mono">CaseMind /// Every detail matters</p>
         </footer>
       </div>
     </main>

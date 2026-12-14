@@ -12,8 +12,8 @@ export default async function AdminPage() {
   const authorized = await hasAdminSession();
 
   return (
-    <main className="min-h-screen bg-zinc-950 px-6 py-12 text-white">
-      <div className="mx-auto max-w-6xl">
+    <main className="bg-stripes flex-1 px-5 py-14 md:px-8">
+      <div className="mx-auto max-w-7xl">
         {authorized ? <AdminDashboard /> : <AdminLoginForm />}
       </div>
     </main>

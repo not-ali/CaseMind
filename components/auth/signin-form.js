@@ -4,9 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
-const fieldClass =
-  "w-full rounded-lg border border-white/15 bg-zinc-900 px-4 py-3 text-white outline-none placeholder:text-zinc-500 focus:border-red-400";
-
 // Only same-origin paths are allowed so `next` cannot redirect off-site.
 function safeRedirectPath(value) {
   if (
@@ -59,25 +56,16 @@ export default function SigninForm() {
   }
 
   return (
-    <section className="w-full max-w-md rounded-2xl border border-white/10 bg-zinc-900/80 p-7 shadow-2xl sm:p-9">
-      <p className="mb-3 text-xs font-semibold tracking-[0.3em] text-red-400">
-        CASEMIND DETECTIVE AGENCY
-      </p>
-
-      <h1 className="text-3xl font-bold tracking-tight">Welcome back, detective.</h1>
-      <p className="mt-2 text-sm text-zinc-400">
-        Sign in to continue your investigations.
-      </p>
-
+    <>
       {searchParams.get("registered") === "1" && (
-        <p className="mt-5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">
+        <p role="status" className="notice-ok mt-6">
           Account created! Sign in with your new credentials.
         </p>
       )}
 
-      <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+      <form onSubmit={handleSubmit} className="mt-10 flex flex-col gap-5">
         <div>
-          <label htmlFor="username" className="mb-2 block text-sm text-zinc-300">
+          <label htmlFor="username" className="label-mono mb-2 block">
             Username
           </label>
           <input
@@ -88,13 +76,13 @@ export default function SigninForm() {
             maxLength={20}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            className={fieldClass}
+            className="field"
             placeholder="Enter your username"
           />
         </div>
 
         <div>
-          <label htmlFor="password" className="mb-2 block text-sm text-zinc-300">
+          <label htmlFor="password" className="label-mono mb-2 block">
             Password
           </label>
           <input
@@ -104,32 +92,28 @@ export default function SigninForm() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className={fieldClass}
+            className="field"
             placeholder="Enter your password"
           />
         </div>
 
         {error && (
-          <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
+          <p role="alert" className="notice-error">
             {error}
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full rounded-lg bg-red-700 px-4 py-3 font-semibold transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-60"
-        >
+        <button type="submit" disabled={loading} className="btn btn-crimson mt-2 w-full py-4 text-xl">
           {loading ? "Signing in..." : "Sign In"}
         </button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-zinc-400">
+      <p className="mt-8 border-t border-line pt-6 text-sm text-muted">
         New to CaseMind?{" "}
-        <Link href="/signup" className="font-medium text-white underline underline-offset-4 hover:text-red-300">
+        <Link href="/signup" className="font-medium text-foreground underline decoration-accent underline-offset-4 hover:text-accent">
           Create an account
         </Link>
       </p>
-    </section>
+    </>
   );
 }

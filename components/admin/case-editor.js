@@ -22,7 +22,7 @@ const NEW_VARIATIONS = [
 ];
 
 const fieldClass =
-  "mt-2 w-full rounded-lg border border-zinc-700 bg-black px-4 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-zinc-500";
+  "field mt-2 text-sm";
 
 function formatJson(value) {
   return JSON.stringify(value, null, 2);
@@ -120,10 +120,10 @@ export function CaseEditor({ caseRecord, onSaved, onDeleted }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="text-xl font-semibold">
-          {isNew ? "New case" : `Edit case #${String(caseRecord.id).padStart(2, "0")}`}
+    <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-5">
+        <h2 className="display text-4xl">
+          {isNew ? "New case" : `Edit case CM-${String(caseRecord.id).padStart(2, "0")}`}
         </h2>
 
         {!isNew && (
@@ -131,7 +131,7 @@ export function CaseEditor({ caseRecord, onSaved, onDeleted }) {
             type="button"
             onClick={handleDelete}
             disabled={deleting}
-            className="rounded-lg border border-red-900 px-4 py-2 text-sm text-red-400 transition hover:bg-red-950 disabled:opacity-50"
+            className="btn btn-sm border border-primary/60 text-accent hover:bg-primary/20"
           >
             {deleting ? "Deleting..." : "Delete case"}
           </button>
@@ -139,7 +139,7 @@ export function CaseEditor({ caseRecord, onSaved, onDeleted }) {
       </div>
 
       <div>
-        <label htmlFor="case-title" className="text-sm text-zinc-400">
+        <label htmlFor="case-title" className="label-mono">
           Title
         </label>
         <input
@@ -154,7 +154,7 @@ export function CaseEditor({ caseRecord, onSaved, onDeleted }) {
       </div>
 
       <div>
-        <label htmlFor="case-description" className="text-sm text-zinc-400">
+        <label htmlFor="case-description" className="label-mono">
           Description
         </label>
         <textarea
@@ -169,10 +169,10 @@ export function CaseEditor({ caseRecord, onSaved, onDeleted }) {
       </div>
 
       <div>
-        <label htmlFor="case-suspects" className="text-sm text-zinc-400">
+        <label htmlFor="case-suspects" className="label-mono">
           Suspects (JSON)
         </label>
-        <p className="mt-1 text-xs text-zinc-500">
+        <p className="mt-1 text-xs leading-relaxed text-muted">
           Each suspect needs id (lowercase, numbers, hyphens), name, role. Optional: description, background.
         </p>
         <textarea
@@ -186,10 +186,10 @@ export function CaseEditor({ caseRecord, onSaved, onDeleted }) {
       </div>
 
       <div>
-        <label htmlFor="case-variations" className="text-sm text-zinc-400">
+        <label htmlFor="case-variations" className="label-mono">
           Variations (JSON)
         </label>
-        <p className="mt-1 text-xs text-zinc-500">
+        <p className="mt-1 text-xs leading-relaxed text-muted">
           Each variation needs culprit (a suspect id), solution, evidence (id, name, description), and questions keyed by suspect id. Each question is {"question", "answer"}.
         </p>
         <textarea
@@ -203,13 +203,13 @@ export function CaseEditor({ caseRecord, onSaved, onDeleted }) {
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-red-400">
+        <p role="alert" className="notice-error">
           {error}
         </p>
       )}
 
       {message && (
-        <p role="status" className="text-sm text-emerald-400">
+        <p role="status" className="notice-ok">
           {message}
         </p>
       )}
@@ -217,7 +217,7 @@ export function CaseEditor({ caseRecord, onSaved, onDeleted }) {
       <button
         type="submit"
         disabled={saving}
-        className="rounded-lg bg-white px-5 py-3 font-semibold text-black transition hover:bg-zinc-200 disabled:opacity-50"
+        className="btn btn-light self-start px-6 py-3 text-lg"
       >
         {saving ? "Saving..." : isNew ? "Create case" : "Save changes"}
       </button>

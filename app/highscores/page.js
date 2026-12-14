@@ -13,25 +13,30 @@ export default async function HighScoresPage() {
   const { ranking, fastestByCase } = await loadHighScores();
 
   return (
-    <main className="min-h-screen bg-zinc-950 px-6 py-12 text-white">
-      <div className="mx-auto max-w-6xl">
-        <header className="mb-10">
-          <p className="text-sm uppercase tracking-[0.3em] text-zinc-500">
-            CaseMind
-          </p>
+    <main className="bg-stripes flex-1 px-5 py-14 md:px-8 md:py-20">
+      <div className="mx-auto max-w-7xl">
+        <header className="border-b border-line pb-10">
+          <p className="eyebrow animate-fade-up">Bureau rankings</p>
 
-          <h1 className="mt-3 text-4xl font-bold">High Scores</h1>
+          <h1 className="display mt-5 animate-fade-up text-7xl [animation-delay:100ms] md:text-9xl">
+            Top investigators
+          </h1>
 
-          <p className="mt-3 max-w-2xl text-zinc-400">
+          <p className="mt-4 max-w-2xl animate-fade-up leading-relaxed text-muted [animation-delay:200ms]">
             Detectives are ranked by correct solves, then by how quickly they reached each solution.
           </p>
         </header>
 
         <LeaderboardTable ranking={ranking} />
 
-        <h2 className="mt-12 text-xl font-semibold">Fastest Solves by Case</h2>
+        <section aria-labelledby="fastest-heading" className="mt-20">
+          <p className="eyebrow">Speed records</p>
+          <h2 id="fastest-heading" className="display mt-4 text-5xl md:text-6xl">
+            Fastest solves by case
+          </h2>
 
-        <FastestTimes cases={fastestByCase} />
+          <FastestTimes cases={fastestByCase} />
+        </section>
       </div>
     </main>
   );

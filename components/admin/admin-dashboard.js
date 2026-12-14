@@ -56,27 +56,25 @@ export function AdminDashboard() {
 
   return (
     <div>
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-6">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-8">
         <div>
-          <p className="text-sm uppercase tracking-[0.3em] text-zinc-500">
-            Case Admin
-          </p>
+          <p className="eyebrow">Bureau command /// Case admin</p>
 
-          <h1 className="mt-2 text-3xl font-bold">Manage cases</h1>
+          <h1 className="display mt-4 text-6xl md:text-7xl">Manage cases</h1>
         </div>
 
         <button
           type="button"
           onClick={signOut}
           disabled={signingOut}
-          className="rounded-lg border border-zinc-700 px-4 py-2 text-sm transition hover:bg-zinc-800 disabled:opacity-50"
+          className="btn btn-ghost btn-sm"
         >
           Sign out
         </button>
       </header>
 
       {error?.status === 401 ? (
-        <p role="alert" className="mt-8 text-red-400">
+        <p role="alert" className="notice-error mt-8">
           {error.message}{" "}
           <button
             type="button"
@@ -87,18 +85,18 @@ export function AdminDashboard() {
           </button>
         </p>
       ) : error ? (
-        <p role="alert" className="mt-8 text-red-400">
+        <p role="alert" className="notice-error mt-8">
           {error.message}
         </p>
       ) : isLoading ? (
-        <p className="mt-8 text-zinc-500">Loading cases...</p>
+        <p className="mt-8 font-mono text-sm text-muted">Loading cases...</p>
       ) : (
         <div className="mt-8 grid gap-6 md:grid-cols-[16rem_1fr]">
-          <nav aria-label="Cases" className="space-y-2">
+          <nav aria-label="Cases" className="flex flex-col gap-2">
             <button
               type="button"
               onClick={() => setSelection(NEW_CASE)}
-              className="w-full rounded-lg bg-white px-4 py-3 text-left text-sm font-semibold text-black transition hover:bg-zinc-200"
+              className="btn btn-crimson w-full justify-start py-3"
             >
               New case
             </button>
@@ -110,14 +108,14 @@ export function AdminDashboard() {
                 onClick={() => setSelection(caseItem.id)}
                 aria-current={selection === caseItem.id ? "true" : undefined}
                 className={
-                  "w-full rounded-lg border px-4 py-3 text-left text-sm transition " +
+                  "w-full rounded-sm border px-4 py-3 text-left text-sm transition-colors " +
                   (selection === caseItem.id
-                    ? "border-white bg-zinc-800"
-                    : "border-zinc-800 hover:border-zinc-600 hover:bg-zinc-900")
+                    ? "border-accent bg-primary/15"
+                    : "border-line bg-surface hover:border-muted/50")
                 }
               >
-                <span className="block font-mono text-xs text-zinc-500">
-                  #{String(caseItem.id).padStart(2, "0")}
+                <span className="block font-mono text-xs text-accent">
+                  {`CM-${String(caseItem.id).padStart(2, "0")}`}
                 </span>
 
                 <span className="mt-1 block font-medium">{caseItem.title}</span>
@@ -125,9 +123,9 @@ export function AdminDashboard() {
             ))}
           </nav>
 
-          <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-6">
+          <section className="panel p-6">
             {selection === null ? (
-              <p className="text-zinc-400">
+              <p className="text-muted">
                 Select a case to edit it, or create a new one.
               </p>
             ) : (

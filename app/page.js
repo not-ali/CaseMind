@@ -1,24 +1,29 @@
-import Link from "next/link";
+import { Features } from "@/components/home/features";
+import { FeaturedCases } from "@/components/home/featured-cases";
+import { FinalCta } from "@/components/home/final-cta";
+import { Hero } from "@/components/home/hero";
+import { HowItWorks } from "@/components/home/how-it-works";
+import { listCaseSummaries } from "@/lib/cases-db";
 
-export default function Home() {
+async function loadFeaturedCases() {
+  try {
+    return await listCaseSummaries();
+  } catch (error) {
+    console.error("Could not load cases for the homepage:", error);
+    return [];
+  }
+}
+
+export default async function Home() {
+  const cases = await loadFeaturedCases();
+
   return (
-    <main className="min-h-screen bg-zinc-950 text-white flex items-center justify-center">
-      <div className="text-center">
-        <h1 className="text-6xl font-bold tracking-tight">
-          CaseMind
-        </h1>
-
-        <p className="mt-4 text-zinc-400 text-lg">
-          Every clue matters. Every case has a story.
-        </p>
-
-        <Link
-          href="/cases"
-          className="mt-8 inline-block rounded-lg bg-white px-6 py-3 font-semibold text-black hover:bg-zinc-200"
-        >
-          Start Investigation
-        </Link>
-      </div>
+    <main className="flex-1">
+      <Hero featuredCase={cases[0] ?? null} caseCount={cases.length} />
+      <FeaturedCases cases={cases.slice(0, 3)} />
+      <HowItWorks />
+      <Features />
+      <FinalCta />
     </main>
   );
 }
