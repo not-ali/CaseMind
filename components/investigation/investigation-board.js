@@ -4,9 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { EvidenceBoard } from "@/components/investigation/evidence-board";
+import { DetectiveNotebook } from "@/components/investigation/detective-notebook";
 import { SuspectProfile } from "@/components/investigation/suspect-profile";
 
-const BOARD_SAVE_DELAY_MS = 400;
+const BOARD_SAVE_DELAY_MS = 350;
+
+function createNoteId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+
+  return `note-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
 
 export function InvestigationBoard({ caseData, variation, initialBoard }) {
   const router = useRouter();
@@ -23,30 +32,52 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
   const [timerRunning, setTimerRunning] = useState(true);
 
   const [selectedEvidence, setSelectedEvidence] = useState(null);
+  const [newlyDiscoveredId, setNewlyDiscoveredId] = useState(null);
   const [selectedSuspect, setSelectedSuspect] = useState(null);
   const [chatMessages, setChatMessages] = useState([]);
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState("");
 
-  const [board, setBoard] = useState(initialBoard);
+  const normalizedInitialBoard = {
+    discoveredIds: initialBoard?.discoveredIds ?? [],
+    positions: initialBoard?.positions ?? {},
+    connections: initialBoard?.connections ?? [],
+    notes: initialBoard?.notes ?? [],
+  };
+
+  const [board, setBoard] = useState(normalizedInitialBoard);
+  const [boardSaveStatus, setBoardSaveStatus] = useState("idle");
   const [boardError, setBoardError] = useState("");
-  const boardRef = useRef(initialBoard);
+  const boardRef = useRef(normalizedInitialBoard);
   const saveTimerRef = useRef(null);
+  const saveSeqRef = useRef(0);
+  const dirtyRef = useRef(false);
   const discoveredClues = board.discoveredIds;
 
   const persistBoard = async (snapshot) => {
+    clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = null;
+    dirtyRef.current = false;
+
+    const seq = ++saveSeqRef.current;
+    setBoardSaveStatus("saving");
+    setBoardError("");
+
     try {
+      const bodyString = JSON.stringify({
+        caseId,
+        variationIndex,
+        ...snapshot,
+      });
+
       const response = await fetch("/api/investigation-board", {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          caseId,
-          variationIndex,
-          ...snapshot,
-        }),
+        keepalive: bodyString.length < 60000,
+        body: bodyString,
       });
 
       const data = await response.json();
@@ -55,27 +86,80 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
         throw new Error(data.error || "Could not save the evidence board.");
       }
 
-      setBoardError("");
+      if (seq === saveSeqRef.current) {
+        setBoardSaveStatus("saved");
+        setBoardError("");
+      }
     } catch (error) {
-      setBoardError(error.message || "Could not save the evidence board.");
+      if (seq === saveSeqRef.current) {
+        dirtyRef.current = true;
+        setBoardSaveStatus("error");
+        setBoardError(error.message || "Could not save the evidence board.");
+      }
     }
   };
 
-  const updateBoard = (changes) => {
+  const updateBoard = (changes, { immediate = false } = {}) => {
     const next = { ...boardRef.current, ...changes };
 
     boardRef.current = next;
     setBoard(next);
+    dirtyRef.current = true;
 
     clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = null;
+
+    if (immediate) {
+      persistBoard(next);
+      return;
+    }
+
+    setBoardSaveStatus("saving");
     saveTimerRef.current = setTimeout(
       () => persistBoard(next),
       BOARD_SAVE_DELAY_MS
     );
   };
 
-  const movePin = (id, point) => {
-    updateBoard({ positions: { ...boardRef.current.positions, [id]: point } });
+  const retryBoardSave = () => {
+    persistBoard(boardRef.current);
+  };
+
+  const movePin = (id, point, { commit = false } = {}) => {
+    const existing = boardRef.current.positions[id] ?? {};
+
+    updateBoard(
+      {
+        positions: {
+          ...boardRef.current.positions,
+          [id]: { ...existing, x: point.x, y: point.y },
+        },
+      },
+      { immediate: commit }
+    );
+  };
+
+  const updatePinMeta = (id, meta) => {
+    const existing = boardRef.current.positions[id];
+    const discoveredIndex = Math.max(0, boardRef.current.discoveredIds.indexOf(id));
+    const base = existing ?? {
+      x: Math.min(88, Math.max(12, 22 + (discoveredIndex % 3) * 28)),
+      y: Math.min(84, Math.max(18, 28 + Math.floor(discoveredIndex / 3) * 28)),
+    };
+
+    updateBoard(
+      {
+        positions: {
+          ...boardRef.current.positions,
+          [id]: { ...base, ...meta },
+        },
+      },
+      { immediate: true }
+    );
+  };
+
+  const organizePins = (nextPositions) => {
+    updateBoard({ positions: nextPositions }, { immediate: true });
   };
 
   const connectPins = (fromId, toId) => {
@@ -90,18 +174,94 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
       return;
     }
 
-    updateBoard({ connections: [...connections, { from: fromId, to: toId }] });
+    updateBoard(
+      { connections: [...connections, { from: fromId, to: toId }] },
+      { immediate: true }
+    );
   };
 
   const removeConnection = (index) => {
-    updateBoard({
-      connections: boardRef.current.connections.filter(
-        (_, position) => position !== index
-      ),
-    });
+    updateBoard(
+      {
+        connections: boardRef.current.connections.filter(
+          (_, position) => position !== index
+        ),
+      },
+      { immediate: true }
+    );
   };
-  const [notes, setNotes] = useState("");
-  const [showNotes, setShowNotes] = useState(false);
+
+  const createNote = (text) => {
+    const now = new Date().toISOString();
+    const newNote = {
+      id: createNoteId(),
+      text,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    updateBoard(
+      { notes: [newNote, ...boardRef.current.notes] },
+      { immediate: true }
+    );
+  };
+
+  const updateNote = (id, text) => {
+    const now = new Date().toISOString();
+
+    updateBoard(
+      {
+        notes: boardRef.current.notes.map((note) =>
+          note.id === id ? { ...note, text, updatedAt: now } : note
+        ),
+      },
+      { immediate: true }
+    );
+  };
+
+  const deleteNote = (id) => {
+    updateBoard(
+      {
+        notes: boardRef.current.notes.filter((note) => note.id !== id),
+      },
+      { immediate: true }
+    );
+  };
+
+  useEffect(() => {
+    const flushPending = () => {
+      if (!dirtyRef.current && !saveTimerRef.current) {
+        return;
+      }
+
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+      dirtyRef.current = false;
+
+      const bodyString = JSON.stringify({
+        caseId,
+        variationIndex,
+        ...boardRef.current,
+      });
+
+      fetch("/api/investigation-board", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        keepalive: bodyString.length < 60000,
+        body: bodyString,
+      }).catch(() => {});
+    };
+
+    window.addEventListener("pagehide", flushPending);
+
+    return () => {
+      window.removeEventListener("pagehide", flushPending);
+      flushPending();
+    };
+  }, [caseId, variationIndex]);
+
   const [showAccusation, setShowAccusation] = useState(false);
 
   const [accusedSuspect, setAccusedSuspect] = useState("");
@@ -138,14 +298,48 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
     );
   };
 
+  const discoveryTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (discoveryTimerRef.current) {
+        clearTimeout(discoveryTimerRef.current);
+      }
+    };
+  }, []);
+
   const selectEvidence = (item) => {
     setSelectedEvidence(item);
     setSelectedSuspect(null);
 
     if (!boardRef.current.discoveredIds.includes(item.id)) {
-      updateBoard({
-        discoveredIds: [...boardRef.current.discoveredIds, item.id],
-      });
+      setNewlyDiscoveredId(item.id);
+      clearTimeout(discoveryTimerRef.current);
+      discoveryTimerRef.current = setTimeout(() => {
+        setNewlyDiscoveredId(null);
+      }, 1100);
+
+      const currentPositions = boardRef.current.positions;
+      const slotIndex = boardRef.current.discoveredIds.length;
+      const nextPositions = currentPositions[item.id]
+        ? currentPositions
+        : {
+            ...currentPositions,
+            [item.id]: {
+              x: Math.min(88, Math.max(12, 22 + (slotIndex % 3) * 28)),
+              y: Math.min(84, Math.max(18, 28 + Math.floor(slotIndex / 3) * 28)),
+              size: "standard",
+              expanded: true,
+            },
+          };
+
+      updateBoard(
+        {
+          discoveredIds: [...boardRef.current.discoveredIds, item.id],
+          positions: nextPositions,
+        },
+        { immediate: true }
+      );
     }
   };
 
@@ -340,20 +534,20 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
 
     return (
       <main className="bg-stripes flex-1 px-5 py-14 md:px-8">
-        <div className="mx-auto max-w-3xl animate-fade-up">
+        <div className="mx-auto max-w-3xl animate-dossier">
           <Link href="/cases" className="label-mono transition-colors hover:text-foreground">
             {"<- Back to case files"}
           </Link>
 
           <article className="panel relative mt-8 overflow-hidden">
             <div className="border-b border-line bg-primary/15 px-6 py-4 md:px-10">
-              <p className="eyebrow">
+              <p className="eyebrow animate-slide-left">
                 {`${caseCode} /// ${result === "correct" ? "Case solved" : "Mystery uncovered"}`}
               </p>
             </div>
 
             <div className="p-6 md:p-10">
-              <h1 className="display text-6xl text-balance md:text-8xl">
+              <h1 className="display animate-hero-title text-6xl text-balance [animation-delay:80ms] md:text-8xl">
                 {result === "correct" ? "You found the culprit" : "The culprit revealed"}
               </h1>
 
@@ -370,20 +564,20 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
                 </span>
               </p>
 
-              <div className="mt-10 border-l-2 border-accent bg-elevated p-6">
+              <div className="mt-10 animate-slide-left border-l-2 border-accent bg-elevated p-6 [animation-delay:140ms]">
                 <p className="label-mono">The culprit</p>
                 <h2 className="display mt-2 text-5xl">{culprit?.name || "Unknown"}</h2>
                 <p className="mt-1 text-sm text-muted">{culprit?.role || ""}</p>
               </div>
 
               {result === "correct" && (
-                <div className="mt-6 rounded-sm border border-line p-6">
+                <div className="mt-6 animate-slide-left rounded-sm border border-line p-6 [animation-delay:210ms]">
                   <p className="label-mono">Your reasoning</p>
                   <p className="mt-3 leading-relaxed text-foreground/85">{reasoning}</p>
                 </div>
               )}
 
-              <div className="mt-6 rounded-sm border border-line bg-background p-6">
+              <div className="mt-6 animate-slide-left rounded-sm border border-line bg-background p-6 [animation-delay:280ms]">
                 <p className="label-mono">What actually happened</p>
                 <p className="mt-3 leading-relaxed text-foreground/85">{revealed?.solution}</p>
               </div>
@@ -411,18 +605,18 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
 
     return (
       <main className="bg-stripes flex-1 px-5 py-14 md:px-8">
-        <div className="mx-auto max-w-3xl animate-fade-up">
+        <div className="mx-auto max-w-3xl animate-dossier">
           <Link href="/cases" className="label-mono transition-colors hover:text-foreground">
             {"<- Back to case files"}
           </Link>
 
           <article className="panel mt-8 overflow-hidden">
             <div className="border-b border-line px-6 py-4 md:px-10">
-              <p className="eyebrow">{`${caseCode} /// Investigation update`}</p>
+              <p className="eyebrow animate-slide-left">{`${caseCode} /// Investigation update`}</p>
             </div>
 
             <div className="p-6 md:p-10">
-              <h1 className="display text-6xl text-balance md:text-8xl">
+              <h1 className="display animate-hero-title text-6xl text-balance [animation-delay:80ms] md:text-8xl">
                 Your accusation was incorrect
               </h1>
 
@@ -439,12 +633,12 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
                 </span>
               </p>
 
-              <div className="mt-10 rounded-sm border border-line bg-elevated p-6">
+              <div className="mt-10 animate-slide-left rounded-sm border border-line bg-elevated p-6 [animation-delay:140ms]">
                 <p className="label-mono">Your reasoning</p>
                 <p className="mt-3 leading-relaxed text-foreground/85">{reasoning}</p>
               </div>
 
-              <div className="mt-6 border-l-2 border-accent bg-background p-6">
+              <div className="mt-6 animate-slide-left border-l-2 border-accent bg-background p-6 [animation-delay:210ms]">
                 <p className="label-mono">Why this conclusion was incorrect</p>
                 <p className="mt-3 leading-relaxed text-foreground/85">
                   The information you considered does not establish that{" "}
@@ -512,11 +706,11 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
             </div>
           </div>
 
-          <p className="eyebrow mt-8">{`${caseCode} /// Active investigation`}</p>
+          <p className="eyebrow mt-8 animate-slide-left">{`${caseCode} /// Active investigation`}</p>
 
-          <h1 className="display mt-4 text-6xl text-balance md:text-8xl">{caseData.title}</h1>
+          <h1 className="display mt-4 animate-hero-title text-6xl text-balance [animation-delay:60ms] md:text-8xl">{caseData.title}</h1>
 
-          <p className="mt-4 max-w-3xl leading-relaxed text-muted">{caseData.description}</p>
+          <p className="mt-4 max-w-3xl animate-slide-left leading-relaxed text-muted [animation-delay:120ms]">{caseData.description}</p>
         </header>
 
         <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
@@ -529,9 +723,9 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
                 </span>
               </div>
 
-              <div className="mt-3 h-1 bg-line" aria-hidden="true">
+              <div className="mt-3 h-1 overflow-hidden bg-line" aria-hidden="true">
                 <div
-                  className="h-full bg-accent transition-all duration-500"
+                  className="h-full bg-accent transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   style={{
                     width: `${evidence.length ? (discoveredClues.length / evidence.length) * 100 : 0}%`,
                   }}
@@ -545,6 +739,7 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
                     const itemName = item.name || item.title || "Evidence";
                     const isDiscovered = discoveredClues.includes(itemId);
                     const isActive = selectedEvidence?.id === item.id;
+                    const isJustDiscovered = newlyDiscoveredId === item.id;
 
                     return (
                       <li key={itemId}>
@@ -552,24 +747,34 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
                           onClick={() => selectEvidence(item)}
                           aria-pressed={isActive}
                           className={
-                            "flex w-full items-center justify-between gap-3 rounded-sm border px-4 py-3 text-left transition-colors " +
-                            (isActive
-                              ? "border-accent bg-primary/15"
-                              : "border-line bg-elevated hover:border-muted/50")
+                            "group flex w-full items-center justify-between gap-3 rounded-sm border px-4 py-3 text-left transition-[transform,translate,scale,border-color,background-color,box-shadow] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] hover:translate-x-1 active:scale-[0.99] " +
+                            (isJustDiscovered
+                              ? "border-accent bg-primary/25 shadow-[0_0_24px_-8px_rgba(181,42,58,0.85)]"
+                              : isActive
+                                ? "border-accent bg-primary/15"
+                                : "border-line bg-elevated hover:border-muted/60")
                           }
                         >
                           <span className="flex items-center gap-3">
-                            <span className="font-mono text-[11px] text-muted">
+                            <span className="font-mono text-[11px] text-muted transition-colors group-hover:text-accent">
                               {`EV-${String(index + 1).padStart(2, "0")}`}
                             </span>
                             <span className="font-medium text-foreground">{itemName}</span>
                           </span>
                           <span
-                            className={`font-mono text-[10px] tracking-[0.15em] uppercase ${
-                              isDiscovered ? "text-muted" : "text-accent"
+                            className={`font-mono text-[10px] tracking-[0.15em] uppercase transition-colors duration-200 ${
+                              isJustDiscovered
+                                ? "text-foreground"
+                                : isDiscovered
+                                  ? "text-muted"
+                                  : "text-accent"
                             }`}
                           >
-                            {isDiscovered ? "Examined" : "Inspect"}
+                            {isJustDiscovered
+                              ? "Logged"
+                              : isDiscovered
+                                ? "Examined"
+                                : "Inspect"}
                           </span>
                         </button>
                       </li>
@@ -601,15 +806,19 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
                         onClick={() => selectSuspect(suspect)}
                         aria-pressed={isActive}
                         className={
-                          "flex w-full items-center gap-4 rounded-sm border p-3 text-left transition-colors " +
+                          "group flex w-full items-center gap-4 rounded-sm border p-3 text-left transition-[transform,translate,scale,border-color,background-color] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] hover:translate-x-1 active:scale-[0.99] " +
                           (isActive
                             ? "border-accent bg-primary/15"
-                            : "border-line bg-elevated hover:border-muted/50")
+                            : "border-line bg-elevated hover:border-muted/60")
                         }
                       >
                         <span
                           aria-hidden="true"
-                          className="flex size-11 shrink-0 items-center justify-center rounded-sm border border-line bg-background font-display text-xl text-muted"
+                          className={`flex size-11 shrink-0 items-center justify-center rounded-sm border bg-background font-display text-xl transition-[border-color,color,transform,scale] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105 ${
+                            isActive
+                              ? "border-accent/60 text-accent"
+                              : "border-line text-muted group-hover:border-accent/50 group-hover:text-foreground"
+                          }`}
                         >
                           {suspect.name?.charAt(0) ?? "?"}
                         </span>
@@ -617,7 +826,12 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
                           <span className="block truncate font-medium text-foreground">{suspect.name}</span>
                           <span className="block truncate text-sm text-muted">{suspect.role}</span>
                         </span>
-                        <span aria-hidden="true" className="font-mono text-xs text-muted">{"->"}</span>
+                        <span
+                          aria-hidden="true"
+                          className="font-mono text-xs text-muted transition-[transform,translate,color] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-1 group-hover:text-accent"
+                        >
+                          {"->"}
+                        </span>
                       </button>
                     </li>
                   );
@@ -625,38 +839,21 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
               </ul>
             </section>
 
-            <section aria-labelledby="notebook-heading" className="panel p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 id="notebook-heading" className="display text-3xl">Detective notebook</h2>
-                  <p className="mt-1 text-sm text-muted">Record anything you think may be important.</p>
-                </div>
-
-                <button
-                  onClick={() => setShowNotes(!showNotes)}
-                  aria-expanded={showNotes}
-                  className="btn btn-ghost btn-sm"
-                >
-                  {showNotes ? "Close Notebook" : "Open Notebook"}
-                </button>
-              </div>
-
-              {showNotes && (
-                <textarea
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  aria-label="Detective notes"
-                  placeholder="Write your observations and deductions here..."
-                  rows={6}
-                  className="field mt-5 resize-y font-mono text-sm"
-                />
-              )}
-            </section>
+            <DetectiveNotebook
+              notes={board.notes}
+              onCreateNote={createNote}
+              onUpdateNote={updateNote}
+              onDeleteNote={deleteNote}
+              saveStatus={boardSaveStatus}
+              boardError={boardError}
+              onRetrySave={retryBoardSave}
+              disabled={progressSaving}
+            />
           </div>
 
           <section aria-live="polite" className="panel flex flex-col p-5 md:p-8">
             {!selectedEvidence && !selectedSuspect && (
-              <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
+              <div className="flex flex-1 flex-col items-center justify-center py-16 text-center animate-fade-in">
                 <p className="eyebrow">Awaiting orders</p>
                 <h2 className="display mt-4 text-5xl">Investigation</h2>
                 <p className="mt-4 max-w-md leading-relaxed text-muted">
@@ -668,7 +865,7 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
             )}
 
             {selectedEvidence && (
-              <div className="animate-fade-in">
+              <div key={`evidence-${selectedEvidence.id}`} className="animate-dossier">
                 <p className="eyebrow">Evidence inspection</p>
                 <h2 className="display mt-4 text-5xl md:text-6xl">
                   {selectedEvidence.name || selectedEvidence.title || "Evidence"}
@@ -686,7 +883,7 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
             )}
 
             {selectedSuspect && (
-              <div className="flex flex-col animate-fade-in">
+              <div key={`suspect-${selectedSuspect.id}`} className="flex flex-col animate-dossier">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <p className="eyebrow">Interrogation</p>
@@ -712,7 +909,7 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
                           key={index}
                           type="button"
                           onClick={() => askPresetQuestion(item)}
-                          className="rounded-sm border border-line bg-elevated px-3 py-2 text-left text-sm text-foreground/85 transition-colors hover:border-accent hover:text-foreground"
+                          className="rounded-sm border border-line bg-elevated px-3 py-2 text-left text-sm text-foreground/85 transition-[transform,translate,scale,border-color,background-color,color] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:border-accent hover:bg-surface hover:text-foreground active:scale-[0.98]"
                         >
                           {item.question}
                         </button>
@@ -752,7 +949,9 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
                     {chatMessages.map((message, index) => (
                       <div
                         key={index}
-                        className={message.role === "user" ? "flex justify-end" : "flex justify-start"}
+                        className={`animate-message ${
+                          message.role === "user" ? "flex justify-end" : "flex justify-start"
+                        }`}
                       >
                         <div
                           className={
@@ -772,8 +971,8 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
                     ))}
 
                     {chatLoading && (
-                      <p className="font-mono text-xs text-muted">
-                        {selectedSuspect.name} is responding...
+                      <p className="animate-fade-in font-mono text-xs text-muted">
+                        {selectedSuspect.name} is responding<span className="animate-blink">...</span>
                       </p>
                     )}
                   </div>
@@ -809,20 +1008,24 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
           </section>
         </div>
 
-        {boardError && (
-          <p role="alert" className="notice-error mt-6">
-            {boardError}
-          </p>
-        )}
-
         <EvidenceBoard
           evidence={evidence}
           discoveredIds={discoveredClues}
           positions={board.positions}
           connections={board.connections}
+          notes={board.notes}
           onMovePin={movePin}
+          onUpdatePinMeta={updatePinMeta}
+          onOrganizePins={organizePins}
           onConnect={connectPins}
           onRemoveConnection={removeConnection}
+          onCreateNote={createNote}
+          onUpdateNote={updateNote}
+          onDeleteNote={deleteNote}
+          saveStatus={boardSaveStatus}
+          boardError={boardError}
+          onRetrySave={retryBoardSave}
+          disabled={progressSaving}
         />
 
         <section aria-labelledby="accusation-heading" className="panel mt-6 overflow-hidden">
@@ -845,53 +1048,61 @@ export function InvestigationBoard({ caseData, variation, initialBoard }) {
 
           <div className="px-5 md:px-8">{!result && progressNotice}</div>
 
-          {showAccusation && (
-            <form onSubmit={makeAccusation} className="p-5 animate-fade-in md:p-8">
-              <fieldset>
-                <legend className="label-mono">Who do you accuse?</legend>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {caseData.suspects.map((suspect) => (
-                    <button
-                      key={suspect.id}
-                      type="button"
-                      aria-pressed={accusedSuspect === suspect.id}
-                      onClick={() => setAccusedSuspect(suspect.id)}
-                      className={
-                        "rounded-sm border p-4 text-left transition-colors " +
-                        (accusedSuspect === suspect.id
-                          ? "border-accent bg-primary/20"
-                          : "border-line bg-elevated hover:border-muted/50")
-                      }
-                    >
-                      <p className="display text-2xl">{suspect.name}</p>
-                      <p className="mt-1 text-xs text-muted">{suspect.role}</p>
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
+          <div
+            aria-hidden={!showAccusation}
+            inert={!showAccusation}
+            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              showAccusation ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+            }`}
+          >
+            <div className="overflow-hidden">
+              <form onSubmit={makeAccusation} className="p-5 md:p-8">
+                <fieldset>
+                  <legend className="label-mono">Who do you accuse?</legend>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {caseData.suspects.map((suspect) => (
+                      <button
+                        key={suspect.id}
+                        type="button"
+                        aria-pressed={accusedSuspect === suspect.id}
+                        onClick={() => setAccusedSuspect(suspect.id)}
+                        className={
+                          "card-motion rounded-sm border p-4 text-left hover:-translate-y-0.5 hover:scale-[1.015] active:scale-[0.985] " +
+                          (accusedSuspect === suspect.id
+                            ? "border-accent bg-primary/20 shadow-[0_0_0_1px_rgba(181,42,58,0.3)]"
+                            : "border-line bg-elevated hover:border-muted/60")
+                        }
+                      >
+                        <p className="display text-2xl">{suspect.name}</p>
+                        <p className="mt-1 text-xs text-muted">{suspect.role}</p>
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
 
-              <label htmlFor="reasoning" className="label-mono mt-8 block">
-                Why are you accusing this person?
-              </label>
-              <textarea
-                id="reasoning"
-                value={reasoning}
-                onChange={(event) => setReasoning(event.target.value)}
-                required
-                placeholder="Explain the evidence and reasoning behind your accusation..."
-                rows={5}
-                className="field mt-3 resize-y"
-              />
+                <label htmlFor="reasoning" className="label-mono mt-8 block">
+                  Why are you accusing this person?
+                </label>
+                <textarea
+                  id="reasoning"
+                  value={reasoning}
+                  onChange={(event) => setReasoning(event.target.value)}
+                  required
+                  placeholder="Explain the evidence and reasoning behind your accusation..."
+                  rows={5}
+                  className="field mt-3 resize-y"
+                />
 
-              <button
-                type="submit"
-                disabled={!accusedSuspect || !reasoning.trim() || progressSaving}
-                className="btn btn-crimson mt-6 px-6 py-3 text-lg"
-              >
-                {progressSaving ? "Saving Investigation..." : "Submit Accusation"}
-              </button>
-            </form>
-          )}
+                <button
+                  type="submit"
+                  disabled={!accusedSuspect || !reasoning.trim() || progressSaving}
+                  className="btn btn-crimson mt-6 px-6 py-3 text-lg"
+                >
+                  {progressSaving ? "Saving Investigation..." : "Submit Accusation"}
+                </button>
+              </form>
+            </div>
+          </div>
         </section>
 
         <footer className="py-10 text-center">

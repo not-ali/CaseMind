@@ -1,4 +1,6 @@
 import Navbar from "@/components/Navbar";
+import { FloatingAdminControl } from "@/components/admin/floating-admin-control";
+import { hasAdminSession } from "@/lib/admin-session";
 import { Bebas_Neue, IBM_Plex_Mono, Inter } from "next/font/google";
 import "./globals.css";
 
@@ -33,15 +35,24 @@ export const viewport = {
   colorScheme: "dark",
 };
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  const adminAuthenticated = await hasAdminSession();
+
   return (
     <html
       lang="en"
       className={`${bebas.variable} ${inter.variable} ${plexMono.variable} h-full bg-background antialiased`}
     >
       <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
+        <noscript>
+          <style>{`[data-reveal]{--reveal-p:1;opacity:1!important;translate:none!important;scale:1!important;transform:none!important;}`}</style>
+        </noscript>
         <Navbar />
         {children}
+        <FloatingAdminControl
+          key={adminAuthenticated ? "admin-auth" : "admin-anon"}
+          initialAuthenticated={adminAuthenticated}
+        />
       </body>
     </html>
   );

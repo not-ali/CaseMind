@@ -1,6 +1,10 @@
 import Link from "next/link";
+import { caseNumber } from "@/components/cases/case-card";
 import { InvestigationBoard } from "@/components/investigation/investigation-board";
 import { loadPlayerInvestigation } from "@/lib/investigation-board";
+import { LOCKED_CASE_MESSAGE } from "@/lib/progression";
+
+export const dynamic = "force-dynamic";
 
 export default async function InvestigatePage({ searchParams }) {
   const params = await searchParams;
@@ -21,6 +25,30 @@ export default async function InvestigatePage({ searchParams }) {
 
           <p className="mt-4 leading-relaxed text-muted">
             The investigation file you requested could not be found.
+          </p>
+
+          <Link
+            href="/cases"
+            className="btn btn-light mt-8 px-6 py-3 text-lg"
+          >
+            Return to Cases
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  if (investigation.locked) {
+    return (
+      <main className="bg-stripes flex flex-1 items-center justify-center px-6 py-20">
+        <div className="max-w-lg rounded-sm border border-accent/40 bg-surface p-8 text-center shadow-2xl shadow-black/70">
+          <p className="eyebrow justify-center">
+            {`${caseNumber(investigation.caseData.id)} /// Access restricted`}
+          </p>
+          <h1 className="display mt-5 text-6xl sm:text-7xl">Case file locked</h1>
+
+          <p className="mt-4 leading-relaxed text-muted">
+            {LOCKED_CASE_MESSAGE}
           </p>
 
           <Link

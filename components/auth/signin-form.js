@@ -110,7 +110,10 @@ export default function SigninForm() {
 
       <p className="mt-8 border-t border-line pt-6 text-sm text-muted">
         New to CaseMind?{" "}
-        <Link href="/signup" className="font-medium text-foreground underline decoration-accent underline-offset-4 hover:text-accent">
+        <Link
+          href="/signup"
+          className="font-medium text-foreground underline decoration-accent underline-offset-4 transition-colors duration-200 hover:text-accent"
+        >
           Create an account
         </Link>
       </p>

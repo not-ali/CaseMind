@@ -1,55 +1,78 @@
 
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
+import {
+  applyIframeCookieOptions,
+  isHttpsRequest,
+} from "@/utils/supabase/cookie-options";
+import {
+  decodeMockSession,
+  isSupabaseConfigured,
+  MOCK_SESSION_COOKIE,
+} from "@/utils/supabase/mock-db";
 
 export async function proxy(request) {
   let response = NextResponse.next({ request });
+  let user = null;
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => {
-            request.cookies.set(name, value);
-          });
-
-          response = NextResponse.next({ request });
-
-          cookiesToSet.forEach(({ name, value, options }) => {
-            response.cookies.set(name, value, options);
-          });
-        },
-      },
+  if (!isSupabaseConfigured()) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(
+        "Supabase configuration is missing in production. Authentication cannot continue."
+      );
     }
-  );
 
-  const {
-  data: { user },
-} = await supabase.auth.getUser();
+    user = decodeMockSession(request.cookies.get(MOCK_SESSION_COOKIE)?.value);
+  } else {
+    const isHttps =
+      isHttpsRequest(request.headers) || request.nextUrl.protocol === "https:";
 
-const pathname = request.nextUrl.pathname;
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+      {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value }) => {
+              request.cookies.set(name, value);
+            });
 
-const protectedRoute =
-  pathname === "/cases" ||
-  pathname.startsWith("/cases/") ||
-  pathname === "/investigate" ||
-  pathname.startsWith("/investigate/");
+            response = NextResponse.next({ request });
 
-if (!user && protectedRoute) {
-  const signInUrl = new URL("/signin", request.url);
+            cookiesToSet.forEach(({ name, value, options }) => {
+              response.cookies.set(
+                name,
+                value,
+                applyIframeCookieOptions(options, isHttps)
+              );
+            });
+          },
+        },
+      }
+    );
 
-  signInUrl.searchParams.set(
-    "next",
-    pathname + request.nextUrl.search
-  );
+    const {
+      data: { user: supabaseUser },
+    } = await supabase.auth.getUser();
+    user = supabaseUser;
+  }
 
-  return NextResponse.redirect(signInUrl);
-}
+  const pathname = request.nextUrl.pathname;
+
+  const protectedRoute =
+    pathname === "/cases" ||
+    pathname.startsWith("/cases/") ||
+    pathname === "/investigate" ||
+    pathname.startsWith("/investigate/");
+
+  if (!user && protectedRoute) {
+    const signInUrl = new URL("/signin", request.url);
+    signInUrl.searchParams.set("next", pathname + request.nextUrl.search);
+    return NextResponse.redirect(signInUrl);
+  }
 
   return response;
 }

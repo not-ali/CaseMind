@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { loadCaseRecord } from "@/lib/cases-db";
 import { completeActiveBoard } from "@/lib/investigation-board";
+import { canPlayerAccessCase, LOCKED_CASE_MESSAGE } from "@/lib/progression";
 
 export const runtime = "nodejs";
 
@@ -64,9 +65,26 @@ export async function POST(request) {
     }
 
     const caseRecord = await loadCaseRecord(caseId);
-    const variation = caseRecord?.variations?.[variationIndex];
 
-    if (!caseRecord || !variation) {
+    if (!caseRecord) {
+      return NextResponse.json(
+        { error: "Invalid case information." },
+        { status: 400 }
+      );
+    }
+
+    const hasAccess = await canPlayerAccessCase(supabase, user.id, caseRecord.id);
+
+    if (!hasAccess) {
+      return NextResponse.json(
+        { error: LOCKED_CASE_MESSAGE },
+        { status: 403 }
+      );
+    }
+
+    const variation = caseRecord.variations?.[variationIndex];
+
+    if (!variation) {
       return NextResponse.json(
         { error: "Invalid case information." },
         { status: 400 }

@@ -156,7 +156,10 @@ export default function SignupPage() {
 
       <p className="mt-8 border-t border-line pt-6 text-sm text-muted">
         Already have an account?{" "}
-        <Link href="/signin" className="font-medium text-foreground underline decoration-accent underline-offset-4 hover:text-accent">
+        <Link
+          href="/signin"
+          className="font-medium text-foreground underline decoration-accent underline-offset-4 transition-colors duration-200 hover:text-accent"
+        >
           Sign in
         </Link>
       </p>

@@ -2,6 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import {
+  ADMIN_CONTROL_HIDDEN_KEY,
+  ADMIN_SESSION_EVENT,
+} from "@/components/admin/floating-admin-control";
 
 export function AdminLoginForm() {
   const router = useRouter();
@@ -31,6 +35,14 @@ export function AdminLoginForm() {
         throw new Error(body.error || "Could not sign in.");
       }
 
+      try {
+        window.sessionStorage.removeItem(ADMIN_CONTROL_HIDDEN_KEY);
+      } catch {
+        // Ignore storage errors in restricted environments.
+      }
+      window.dispatchEvent(
+        new CustomEvent(ADMIN_SESSION_EVENT, { detail: { authenticated: true } })
+      );
       router.refresh();
     } catch (requestError) {
       setError(requestError.message);
@@ -39,7 +51,7 @@ export function AdminLoginForm() {
   }
 
   return (
-    <section className="panel mx-auto max-w-md animate-fade-up p-8">
+    <section className="panel mx-auto max-w-md animate-dossier p-8">
       <p className="eyebrow">Bureau command /// Restricted</p>
 
       <h1 className="display mt-5 text-5xl">Sign in to manage cases</h1>

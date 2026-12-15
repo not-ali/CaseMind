@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 const navLinks = [
   { label: "Home", href: "/" },
@@ -24,29 +24,98 @@ export default function Navbar() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const loadUser = useCallback(async () => {
-    try {
-      const response = await fetch("/api/auth/me", {
-        cache: "no-store",
-      });
+  useEffect(() => {
+    let cancelled = false;
+    let inFlight = false;
+    let activeController = null;
+    let activeTimeoutId = null;
 
-      if (!response.ok) {
-        throw new Error("Could not load session");
+    async function loadUser() {
+      if (cancelled || inFlight) {
+        return;
       }
 
-      const result = await response.json();
-      setUser(result.user ?? null);
-    } catch (error) {
-      console.error("Navbar session check failed:", error);
-      setUser(null);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      inFlight = true;
+      const controller = new AbortController();
+      activeController = controller;
+      let timedOut = false;
 
-  useEffect(() => {
+      const fetchPromise = fetch("/api/auth/me", {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      // Prevent unhandled rejection if the fetch settles after the timeout wins the race.
+      fetchPromise.catch(() => {});
+
+      const timeoutPromise = new Promise((_, reject) => {
+        activeTimeoutId = setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+          reject(new Error("Navbar session check timed out"));
+        }, 4000);
+      });
+
+      try {
+        const response = await Promise.race([fetchPromise, timeoutPromise]);
+
+        if (!response.ok) {
+          throw new Error("Could not load session");
+        }
+
+        const result = await response.json();
+        if (!cancelled) {
+          setUser(result.user ?? null);
+        }
+      } catch (error) {
+        if (!timedOut && error?.name !== "AbortError") {
+          console.error("Navbar session check failed:", error);
+          if (!cancelled) {
+            setUser(null);
+          }
+        }
+      } finally {
+        if (activeTimeoutId !== null) {
+          clearTimeout(activeTimeoutId);
+          activeTimeoutId = null;
+        }
+        if (activeController === controller) {
+          activeController = null;
+        }
+        inFlight = false;
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        loadUser();
+      }
+    }
+
+    function handleFocus() {
+      loadUser();
+    }
+
     loadUser();
-  }, [loadUser, pathname]);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("focus", handleFocus);
+
+    return () => {
+      cancelled = true;
+      if (activeTimeoutId !== null) {
+        clearTimeout(activeTimeoutId);
+        activeTimeoutId = null;
+      }
+      if (activeController) {
+        activeController.abort();
+        activeController = null;
+      }
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [pathname]);
 
   async function handleLogout() {
     setLoggingOut(true);

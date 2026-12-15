@@ -1,6 +1,6 @@
 export function SuspectProfile({ suspect }) {
   return (
-    <div className="mt-6 rounded-sm border border-line bg-background p-5">
+    <div className="mt-6 animate-slide-left rounded-sm border border-line bg-background p-5 transition-colors duration-200 [animation-delay:60ms] hover:border-muted/40">
       <p className="label-mono">Profile</p>
 
       <p className="mt-3 leading-relaxed text-foreground/85">

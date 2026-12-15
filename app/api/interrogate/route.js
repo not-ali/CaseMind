@@ -5,6 +5,7 @@ import {
   buildInterrogationContext,
   loadCaseRecord,
 } from "@/lib/cases-db";
+import { canPlayerAccessCase, LOCKED_CASE_MESSAGE } from "@/lib/progression";
 
 export const maxDuration = 15;
 
@@ -24,7 +25,7 @@ if (authError || !user) {
   );
 }
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
 
     if (!apiKey) {
       return NextResponse.json(
@@ -56,8 +57,23 @@ if (authError || !user) {
 
     const caseRecord = await loadCaseRecord(Number(caseId));
 
+    if (!caseRecord) {
+      return NextResponse.json(
+        { error: "Invalid case information." },
+        { status: 400 }
+      );
+    }
+
+    const hasAccess = await canPlayerAccessCase(supabase, user.id, caseRecord.id);
+
+    if (!hasAccess) {
+      return NextResponse.json(
+        { error: LOCKED_CASE_MESSAGE },
+        { status: 403 }
+      );
+    }
+
     if (
-      !caseRecord ||
       !Number.isInteger(variationIndex) ||
       variationIndex < 0 ||
       variationIndex >= caseRecord.variations.length
@@ -143,7 +159,10 @@ RULES:
           }))
       : [];
 
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { "User-Agent": "aistudio-build" } },
+    });
 
     const startTime = Date.now();
 
@@ -207,6 +226,20 @@ RULES:
             "The AI request limit has been reached. Please try again later.",
         },
         { status: 429 }
+      );
+    }
+
+    if (
+      details.includes("API_KEY_INVALID") ||
+      details.includes("API key not valid") ||
+      details.includes("PERMISSION_DENIED")
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "The configured Gemini API key is invalid or lacks permission. Check GEMINI_API_KEY in Settings > Secrets.",
+        },
+        { status: 502 }
       );
     }
 
