@@ -142,8 +142,9 @@ export function FloatingAdminControl({ initialAuthenticated = false }) {
       setAuthenticated(false);
       setSigningOut(false);
       window.dispatchEvent(
-        new CustomEvent(ADMIN_SESSION_EVENT, { detail: { authenticated: false } })
+      new CustomEvent(ADMIN_SESSION_EVENT, { detail: { authenticated: false } })
       );
+      router.replace("/admin");
       router.refresh();
     }
   }

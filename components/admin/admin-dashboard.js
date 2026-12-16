@@ -93,9 +93,10 @@ export function AdminDashboard() {
     } catch {
       // Ignore storage errors in restricted environments.
     }
-    window.dispatchEvent(
+        window.dispatchEvent(
       new CustomEvent(ADMIN_SESSION_EVENT, { detail: { authenticated: false } })
     );
+    router.replace("/admin");
     router.refresh();
   }
 
