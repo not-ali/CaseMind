@@ -179,9 +179,6 @@ export default function Navbar() {
           <span className="font-display text-3xl leading-none tracking-wide">
             CASE<span className="text-accent transition-colors group-hover:text-foreground">MIND</span>
           </span>
-          <span className="font-mono text-[9px] tracking-[0.3em] text-muted uppercase">
-            Every clue matters
-          </span>
         </Link>
 
         <ul className="hidden items-center gap-1 md:flex">
